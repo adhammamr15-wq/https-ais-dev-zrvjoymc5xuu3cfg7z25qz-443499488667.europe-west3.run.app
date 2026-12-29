@@ -1,0 +1,34 @@
+{
+  "databaseName": "mat3am-masr",
+  "storageFile": "data/mat3am-masr-db.json",
+  "uploadsDirectory": "data/uploads",
+  "driverSystemEnabled": false,
+  "electronicPaymentInitialMode": "coming_soon",
+  "collections": [
+    "users",
+    "restaurants",
+    "menuItems",
+    "orders",
+    "coupons",
+    "banners",
+    "reviews",
+    "complaints",
+    "ledger",
+    "notifications",
+    "paymentConfig",
+    "auditLogs",
+    "settings",
+    "uploads"
+  ],
+  "orderStatusesArabic": [
+    "تم استلام الطلب",
+    "في انتظار تأكيد المطعم",
+    "تم قبول الطلب",
+    "جارٍ تجهيز الطلب",
+    "الطلب جاهز",
+    "خرج للتوصيل بواسطة المطعم",
+    "تم إكمال الطلب",
+    "تم إلغاء الطلب",
+    "تم رفض الطلب"
+  ]
+}

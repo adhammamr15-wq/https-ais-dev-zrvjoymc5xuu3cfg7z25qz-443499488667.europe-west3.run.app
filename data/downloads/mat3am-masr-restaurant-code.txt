@@ -1,0 +1,3171 @@
+
+===== FILE: restaurant-platform/src/RestaurantApp.tsx =====
+import {
+  AlertTriangle,
+  Building2,
+  ClipboardList,
+  Download,
+  Edit3,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  LayoutDashboard,
+  LogOut,
+  MessageSquareWarning,
+  Plus,
+  Power,
+  Printer,
+  Store,
+  Trash2,
+  Users,
+  Utensils,
+  Volume2,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import type {
+  Complaint,
+  FinancialLedgerEntry,
+  LedgerPaymentChannel,
+  MenuItem,
+  NotificationItem,
+  Order,
+  OrderStatus,
+  Restaurant,
+  RestaurantWalletSummary,
+  SafeUser,
+  WalletTopUpRequest,
+  WalletTransaction,
+} from '../../shared-backend/types.ts';
+
+const REST_LEDGER_LABELS: Record<FinancialLedgerEntry['type'], string> = {
+  order_commission: 'عمولة طلب مكتمل',
+  restaurant_earning: 'استحقاق مطعم',
+  settlement_payout: 'تسوية وتحويل',
+  manual_collection: 'توريد عمولة للمنصة',
+  refund: 'استرداد مالي',
+  reversal: 'قيد عكسي (إلغاء)',
+};
+
+const REST_CHANNEL_LABELS: Record<LedgerPaymentChannel, string> = {
+  cash: 'نقدي',
+  vodafone_cash: 'فودافون كاش',
+  instapay: 'إنستاباي',
+  bank_transfer: 'تحويل بنكي',
+  other: 'أخرى',
+};
+import { BrandMark } from './components/BrandMark.tsx';
+import { ImageWithFallback } from './components/ImageWithFallback.tsx';
+import { PWAInstallButton } from './components/PWAInstallButton.tsx';
+import { apiRequest, connectRealtimeSocket, isDemoClient, setPortalToken } from './lib/api.ts';
+import {
+  elapsedMinutes,
+  exportCsv,
+  formatDateTime,
+  formatEgp,
+  playOrderChime,
+  STATUS_LABELS_AR,
+  STATUS_TONE,
+} from './lib/format.ts';
+import { ImageUploader } from './ImageUploader.tsx';
+import { GreenMenuSection } from './components/GreenMenuSection.tsx';
+import { RestaurantComplaintsSection } from './components/RestaurantComplaintsSection.tsx';
+import { RestaurantInfoSection } from './components/RestaurantInfoSection.tsx';
+import { RestaurantWalletSection } from './components/RestaurantWalletSection.tsx';
+
+type Section = 'overview' | 'orders' | 'wallet' | 'menu' | 'info' | 'complaints' | 'media' | 'branches' | 'finance' | 'employees';
+
+interface DashboardPayload {
+  restaurant: Restaurant;
+  walletSummary?: RestaurantWalletSummary;
+  walletTransactions?: WalletTransaction[];
+  topUpRequests?: WalletTopUpRequest[];
+  waitingOrders?: Order[];
+  walletBalance?: number;
+  commissionRate?: number;
+  metrics: {
+    totalOrders: number;
+    pendingOrders: number;
+    activeOrders: number;
+    completedOrders: number;
+    cancelledOrders: number;
+    grossSales: number;
+    totalCommissions: number;
+    collectedCommissions?: number;
+    commissionDue?: number;
+    settlementsPaid?: number;
+    refundsTotal?: number;
+    netEarnings: number;
+    outstandingBalance: number;
+    averageOrderValue: number;
+    lowStockItems: number;
+  };
+  orders: Order[];
+  menuItems: MenuItem[];
+  employees: SafeUser[];
+  ledger: FinancialLedgerEntry[];
+  complaints?: Complaint[];
+  notifications: NotificationItem[];
+  foodCategories: string[];
+  syncStatus?: {
+    storageMode: 'supabase' | 'local_json' | 'demo_isolated';
+    supabaseConfigured: boolean;
+    missingEnvVars: string[];
+    realtimeTransport: string;
+  };
+  canViewFinance: boolean;
+}
+
+export function RestaurantApp() {
+  const [user, setUser] = useState<SafeUser | null>(null);
+  const [authMode, setAuthMode] = useState<'claim' | 'login'>('claim');
+  const [authForm, setAuthForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    accessCode: '',
+  });
+  const [authError, setAuthError] = useState('');
+  const [togglingStatus, setTogglingStatus] = useState(false);
+
+  const [section, setSection] = useState<Section>('overview');
+  const [data, setData] = useState<DashboardPayload | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [toast, setToast] = useState('');
+  const [orderFilter, setOrderFilter] = useState<
+    'pending' | 'waiting_for_opening' | 'accepted' | 'completed' | 'cancelled'
+  >('pending');
+  const [orderSearch, setOrderSearch] = useState('');
+  const [prepChoice, setPrepChoice] = useState<Record<string, number>>({});
+  const [rejectDraft, setRejectDraft] = useState<Record<string, string>>({});
+
+  // Menu form & management state
+  const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
+  const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
+  const [menuStatusFilter, setMenuStatusFilter] = useState<'all' | 'available' | 'sold_out' | 'inactive'>('all');
+  const [menuCategoryFilter, setMenuCategoryFilter] = useState<string>('all');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [renamingCategory, setRenamingCategory] = useState<{ oldName: string; newName: string } | null>(null);
+  const [savingMenu, setSavingMenu] = useState(false);
+  const [menuForm, setMenuForm] = useState({
+    name: '',
+    category: 'أطباق المشويات',
+    description: '',
+    basePrice: 180,
+    stockCount: 25,
+    prepMinutes: 25,
+    imageUrl: '/src/assets/images/dish_mixed_grill_1797979192110.jpg',
+    isActive: true,
+    isSoldOut: false,
+  });
+
+  // Branch form
+  const [branchForm, setBranchForm] = useState({
+    name: '',
+    city: 'القاهرة',
+    area: '',
+    address: '',
+    phone: '',
+    deliveryFee: 35,
+    minOrder: 120,
+    prepMinutes: 30,
+  });
+
+  // Employee form
+  const [empForm, setEmpForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    role: 'restaurant_staff' as 'restaurant_manager' | 'restaurant_staff',
+    canFinance: false,
+  });
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3500);
+  }, []);
+
+  useEffect(() => {
+    apiRequest<{
+      hasRestaurantOwner: boolean;
+    }>('restaurant', '/api/auth/setup-status')
+      .then((res) => {
+        if (res.hasRestaurantOwner) setAuthMode('login');
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!isDemoClient() || user) return;
+    let cancelled = false;
+    apiRequest<{ token: string; user: SafeUser }>('restaurant', '/api/demo/auto-login', {
+      method: 'POST',
+      body: JSON.stringify({ role: 'restaurant' }),
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setPortalToken('restaurant', res.token);
+        setUser(res.user);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const payload = await apiRequest<DashboardPayload>('restaurant', '/api/restaurant/dashboard');
+      setData(payload);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر تحميل لوحة المطعم.');
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (user) loadDashboard();
+  }, [user, loadDashboard]);
+
+  // Real-time WebSocket updates + audio alert on new orders
+  useEffect(() => {
+    if (!user?.restaurantId) return;
+    return connectRealtimeSocket(
+      { channel: 'restaurant', restaurantId: user.restaurantId },
+      (event, payload) => {
+        if (event === 'order:created') {
+          const ord = payload as Order;
+          if (ord.restaurantId !== user.restaurantId) return;
+          if (soundEnabled) playOrderChime();
+          showToast(`وصل طلب جديد رقم ${ord.orderNumber}`);
+          loadDashboard();
+        } else if (
+          event === 'order:updated' ||
+          event === 'catalog:updated' ||
+          event === 'menu:updated' ||
+          event === 'ledger:updated' ||
+          event === 'wallet:updated' ||
+          event === 'complaint:updated'
+        ) {
+          if (event === 'complaint:updated') {
+            showToast('يوجد تحديث جديد في شكاوى عملاء مطعمك.');
+          } else if (event === 'wallet:updated') {
+            showToast('تم تحديث رصيد محفظة المطعم وحالة طلبات الشحن.');
+          }
+          loadDashboard();
+        }
+      }
+    );
+  }, [user, soundEnabled, loadDashboard, showToast]);
+
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      const endpoint = authMode === 'claim' ? '/api/auth/claim-restaurant' : '/api/auth/login';
+      const body =
+        authMode === 'claim'
+          ? authForm
+          : { email: authForm.email, password: authForm.password, portal: 'restaurant' };
+      const res = await apiRequest<{ token: string; user: SafeUser }>('restaurant', endpoint, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      setPortalToken('restaurant', res.token);
+      setUser(res.user);
+      showToast(`مرحبًا ${res.user.name}`);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول.');
+    }
+  };
+
+  const handleLogout = async () => {
+    await apiRequest('restaurant', '/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setPortalToken('restaurant', null);
+    setUser(null);
+    setData(null);
+  };
+
+  const updateOrderStatus = async (orderId: string, status: OrderStatus, reason?: string) => {
+    const destLabel: Record<OrderStatus, string> = {
+      pending: 'بانتظار المراجعة',
+      waiting_for_opening: 'بانتظار فتح المطعم',
+      accepted: 'مقبولة',
+      completed: 'مكتملة',
+      rejected: 'مرفوضة / ملغية',
+      cancelled: 'مرفوضة / ملغية',
+    };
+    try {
+      const res = await apiRequest<{ order: Order }>('restaurant', `/api/restaurant/orders/${orderId}/status`, {
+        method: 'POST',
+        body: JSON.stringify({
+          status,
+          prepMinutes: prepChoice[orderId] || undefined,
+          reason,
+        }),
+      });
+      if (res?.order) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                orders: prev.orders.map((o) => (o.id === orderId ? res.order : o)),
+              }
+            : prev
+        );
+      }
+      const orderNum = res?.order?.orderNumber || '';
+      showToast(
+        orderNum
+          ? `تم نقل الطلب ${orderNum} إلى خانة «${destLabel[status]}»`
+          : `تم نقل الطلب إلى خانة «${destLabel[status]}»`
+      );
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر تحديث الحالة.');
+    }
+  };
+
+  const resetMenuForm = () => {
+    setEditingMenuId(null);
+    setMenuForm({
+      name: '',
+      category: data?.foodCategories[0] || 'أطباق المشويات',
+      description: '',
+      basePrice: 180,
+      stockCount: 25,
+      prepMinutes: 25,
+      imageUrl: '/src/assets/images/dish_mixed_grill_1797979192110.jpg',
+      isActive: true,
+      isSoldOut: false,
+    });
+  };
+
+  const handleStartEditMenuItem = (item: MenuItem) => {
+    setEditingMenuId(item.id);
+    setMenuForm({
+      name: item.name,
+      category: item.category,
+      description: item.description || '',
+      basePrice: item.basePrice,
+      stockCount: item.stockCount,
+      prepMinutes: item.prepMinutes,
+      imageUrl: item.imageUrl,
+      isActive: item.isActive !== false,
+      isSoldOut: item.isSoldOut === true || !item.isAvailable,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveMenuItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingMenu) return;
+    setSavingMenu(true);
+    try {
+      const payload = {
+        ...menuForm,
+        basePrice: Number(menuForm.basePrice),
+        stockCount: Number(menuForm.stockCount),
+        prepMinutes: Number(menuForm.prepMinutes),
+        isActive: menuForm.isActive,
+        isSoldOut: menuForm.isSoldOut,
+        isAvailable: menuForm.isActive && !menuForm.isSoldOut,
+      };
+      if (editingMenuId) {
+        await apiRequest('restaurant', `/api/restaurant/menu/${editingMenuId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم حفظ تعديلات الصنف ومزامنتها فورًا مع تطبيق العملاء.');
+      } else {
+        await apiRequest('restaurant', '/api/restaurant/menu', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        showToast('تم إضافة الصنف الجديد ومزامنته فورًا مع تطبيق العملاء.');
+      }
+      resetMenuForm();
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر حفظ الصنف.');
+    } finally {
+      setSavingMenu(false);
+    }
+  };
+
+  const handleDeleteMenuItem = async (id: string) => {
+    try {
+      await apiRequest('restaurant', `/api/restaurant/menu/${id}`, { method: 'DELETE' });
+      setConfirmDeleteMenuId(null);
+      if (editingMenuId === id) resetMenuForm();
+      showToast('تم حذف الصنف نهائيًا واختفاؤه من قائمة العملاء.');
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر حذف الصنف.');
+    }
+  };
+
+  const handleToggleItemSoldOut = async (item: MenuItem) => {
+    const currentlySoldOut = item.isSoldOut === true || !item.isAvailable;
+    const nextSoldOut = !currentlySoldOut;
+    try {
+      await apiRequest('restaurant', `/api/restaurant/menu/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isSoldOut: nextSoldOut }),
+      });
+      showToast(
+        nextSoldOut
+          ? `تم تحديد «${item.name}» كـ «نفد» وإيقاف طلبه فورًا لدى العملاء.`
+          : `أصبح «${item.name}» متاحًا للطلب مرة أخرى لدى العملاء.`
+      );
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر تحديث توفر الصنف.');
+    }
+  };
+
+  const handleToggleItemActive = async (item: MenuItem) => {
+    const currentlyActive = item.isActive !== false;
+    const nextActive = !currentlyActive;
+    try {
+      await apiRequest('restaurant', `/api/restaurant/menu/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+      showToast(
+        nextActive
+          ? `تم تفعيل «${item.name}» وإظهاره في قائمة العملاء.`
+          : `تم تعطيل «${item.name}» وإخفاؤه من قائمة العملاء.`
+      );
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر تغيير حالة تفعيل الصنف.');
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newCategoryName.trim();
+    if (!name) return;
+    try {
+      await apiRequest('restaurant', '/api/restaurant/menu-categories', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      });
+      setNewCategoryName('');
+      showToast(`تمت إضافة التصنيف «${name}» بنجاح.`);
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر إضافة التصنيف.');
+    }
+  };
+
+  const handleRenameCategory = async () => {
+    if (!renamingCategory || !renamingCategory.newName.trim()) return;
+    try {
+      await apiRequest('restaurant', '/api/restaurant/menu-categories', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          oldName: renamingCategory.oldName,
+          newName: renamingCategory.newName.trim(),
+        }),
+      });
+      setRenamingCategory(null);
+      showToast('تم تعديل اسم التصنيف ومزامنته بنجاح.');
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر تعديل اسم التصنيف.');
+    }
+  };
+
+  const handleDeleteCategory = async (name: string) => {
+    try {
+      await apiRequest('restaurant', '/api/restaurant/menu-categories', {
+        method: 'DELETE',
+        body: JSON.stringify({ name }),
+      });
+      if (menuCategoryFilter === name) setMenuCategoryFilter('all');
+      showToast(`تم حذف التصنيف «${name}».`);
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر حذف التصنيف.');
+    }
+  };
+
+  const handleUpdateRestaurantMedia = async (patch: Partial<Restaurant>) => {
+    await apiRequest('restaurant', '/api/restaurant/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+    showToast('تم تحديث صور وهوية المطعم بنجاح.');
+    loadDashboard();
+  };
+
+  const handleToggleAcceptingOrders = async () => {
+    if (!data?.restaurant || togglingStatus) return;
+    const currentlyManuallyClosed = Boolean(data.restaurant.isManuallyClosed);
+    const nextManuallyClosed = !currentlyManuallyClosed;
+    setTogglingStatus(true);
+    try {
+      const res = await apiRequest<{ restaurant: Restaurant; movedFromWaitingCount?: number }>(
+        'restaurant',
+        '/api/restaurant/toggle-open',
+        {
+          method: 'POST',
+          body: JSON.stringify({ isManuallyClosed: nextManuallyClosed }),
+        }
+      );
+      setData((prev) => (prev ? { ...prev, restaurant: res.restaurant } : prev));
+      const movedCount = res.movedFromWaitingCount || 0;
+      const outsideNote =
+        res.restaurant.openStatus && !res.restaurant.openStatus.isWithinSchedule
+          ? ' (ملاحظة: المطعم حاليًا خارج ساعات العمل الرسمية، لذا لن تُقبل الطلبات حتى موعد الفتح المجدول).'
+          : '';
+      showToast(
+        nextManuallyClosed
+          ? 'تم إغلاق المطعم يدويًا — الطلبات الجديدة داخل ساعات العمل ستدخل قائمة انتظار الفتح.'
+          : movedCount > 0
+            ? `تم فتح المطعم وتحويل ${movedCount} طلب من قائمة الانتظار إلى الطلبات الواردة للمراجعة.${outsideNote}`
+            : `تم فتح المطعم يدويًا.${outsideNote}`
+      );
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر تحديث حالة فتح/إغلاق المطعم.');
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
+
+  const handleCreateBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiRequest('restaurant', '/api/restaurant/branches', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...branchForm,
+          deliveryFee: Number(branchForm.deliveryFee),
+          minOrder: Number(branchForm.minOrder),
+          prepMinutes: Number(branchForm.prepMinutes),
+          deliveryAreas: [branchForm.area],
+        }),
+      });
+      setBranchForm({
+        name: '',
+        city: 'القاهرة',
+        area: '',
+        address: '',
+        phone: '',
+        deliveryFee: 35,
+        minOrder: 120,
+        prepMinutes: 30,
+      });
+      showToast('تم إنشاء الفرع الجديد.');
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر إضافة الفرع.');
+    }
+  };
+
+  const handleCreateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiRequest('restaurant', '/api/restaurant/employees', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: empForm.name,
+          email: empForm.email,
+          phone: empForm.phone,
+          password: empForm.password,
+          role: empForm.role,
+          permissions: empForm.canFinance ? ['orders', 'menu', 'finance'] : ['orders', 'menu'],
+        }),
+      });
+      setEmpForm({
+        name: '',
+        email: '',
+        phone: '',
+        password: '',
+        role: 'restaurant_staff',
+        canFinance: false,
+      });
+      showToast('تم إنشاء حساب الموظف.');
+      loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'تعذر إضافة الموظف.');
+    }
+  };
+
+  const chartSeries = useMemo(() => {
+    if (!data) return [];
+    const base = [
+      { day: 'السبت', sales: 1420 },
+      { day: 'الأحد', sales: 1980 },
+      { day: 'الإثنين', sales: 1750 },
+      { day: 'الثلاثاء', sales: 2340 },
+      { day: 'الأربعاء', sales: 2890 },
+      { day: 'الخميس', sales: 3610 },
+      { day: 'اليوم', sales: Math.max(920, data.metrics.grossSales) },
+    ];
+    return base;
+  }, [data]);
+
+  const stageCounts = useMemo(() => {
+    const counts = {
+      pending: 0,
+      waiting_for_opening: 0,
+      accepted: 0,
+      completed: 0,
+      cancelled: 0,
+    };
+    if (!data) return counts;
+    for (const o of data.orders) {
+      if (o.status === 'pending') counts.pending++;
+      else if (o.status === 'waiting_for_opening') counts.waiting_for_opening++;
+      else if (o.status === 'accepted') counts.accepted++;
+      else if (o.status === 'completed') counts.completed++;
+      else if (o.status === 'rejected' || o.status === 'cancelled') counts.cancelled++;
+    }
+    return counts;
+  }, [data]);
+
+  const filteredOrders = useMemo(() => {
+    if (!data) return [];
+    return data.orders.filter((o) => {
+      if (orderFilter === 'pending' && o.status !== 'pending') return false;
+      if (orderFilter === 'waiting_for_opening' && o.status !== 'waiting_for_opening') return false;
+      if (orderFilter === 'accepted' && o.status !== 'accepted') return false;
+      if (orderFilter === 'completed' && o.status !== 'completed') return false;
+      if (orderFilter === 'cancelled' && !['rejected', 'cancelled'].includes(o.status)) return false;
+      if (orderSearch.trim()) {
+        const q = orderSearch.trim().toLowerCase();
+        return o.orderNumber.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }, [data, orderFilter, orderSearch]);
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#121417] text-white flex items-center justify-center p-4">
+        <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-[#1A1D21] border border-white/10 shadow-2xl">
+          <div className="lg:col-span-5 relative hidden lg:block">
+            <ImageWithFallback
+              src="/src/assets/images/dish_mixed_grill_1797979192110.jpg"
+              alt="بوابة إدارة مطاعم مصر"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/25 p-8 flex flex-col justify-between">
+              <BrandMark inverted />
+              <div>
+                <h2 className="font-display font-extrabold text-2xl leading-snug">
+                  بوابة إدارة المطاعم المستقلة
+                </h2>
+                <p className="text-sm text-white/80 mt-2 leading-relaxed">
+                  استقبل طلباتك لحظيًا، ارفع صور وجباتك مباشرة من الهاتف أو الحاسوب، وتابع مبيعاتك وعمولاتك بشفافية كاملة.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 p-7 sm:p-10 bg-white text-[#111315] space-y-6">
+            <div className="lg:hidden">
+              <BrandMark />
+            </div>
+            <div>
+              <h1 className="font-display font-extrabold text-2xl">
+                {authMode === 'claim' ? 'تفعيل حساب مالك المطعم' : 'تسجيل الدخول لبوابة المطاعم'}
+              </h1>
+              <p className="text-sm text-[#5B5E63] mt-1">
+                بيانات كل مطعم معزولة بالكامل ومحمية بصلاحيات المستخدم.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#F1F0EC]">
+              <button
+                type="button"
+                onClick={() => setAuthMode('claim')}
+                className={`py-2 rounded-lg text-sm font-semibold cursor-pointer ${authMode === 'claim' ? 'bg-white shadow-xs' : 'text-[#5B5E63]'}`}
+              >
+                تفعيل حساب جديد
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode('login')}
+                className={`py-2 rounded-lg text-sm font-semibold cursor-pointer ${authMode === 'login' ? 'bg-white shadow-xs' : 'text-[#5B5E63]'}`}
+              >
+                دخول المالك / الموظف
+              </button>
+            </div>
+
+            <form onSubmit={handleAuth} className="space-y-3.5">
+              {authMode === 'claim' && (
+                <>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#111315]">
+                      كود التفعيل الصادر من الإدارة *
+                    </label>
+                    <input
+                      required
+                      dir="ltr"
+                      placeholder="MM-XXXX-XXXX"
+                      value={authForm.accessCode}
+                      onChange={(e) => setAuthForm({ ...authForm, accessCode: e.target.value.toUpperCase() })}
+                      className="w-full h-11 rounded-xl border border-[#B85A14]/50 bg-[#FFFBF7] px-3.5 text-sm font-mono font-bold tracking-wider text-right"
+                    />
+                    <p className="text-[11px] text-[#5B5E63]">
+                      يتم التعرف على مطعمك تلقائيًا من كود التفعيل الصادر من إدارة مطاعم مصر (يُستخدم مرة واحدة).
+                    </p>
+                  </div>
+                  <input
+                    required
+                    placeholder="اسم مالك أو مدير المطعم"
+                    value={authForm.name}
+                    onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                    className="w-full h-11 rounded-xl border border-[#DBD8D0] px-3.5 text-sm"
+                  />
+                  <input
+                    placeholder="رقم الهاتف"
+                    value={authForm.phone}
+                    onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value })}
+                    className="w-full h-11 rounded-xl border border-[#DBD8D0] px-3.5 text-sm"
+                  />
+                </>
+              )}
+              <input
+                required
+                type="email"
+                placeholder="البريد الإلكتروني"
+                value={authForm.email}
+                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                className="w-full h-11 rounded-xl border border-[#DBD8D0] px-3.5 text-sm"
+              />
+              <input
+                required
+                type="password"
+                placeholder="كلمة المرور (٦ أحرف على الأقل)"
+                value={authForm.password}
+                onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                className="w-full h-11 rounded-xl border border-[#DBD8D0] px-3.5 text-sm"
+              />
+              {authError && (
+                <div className="rounded-xl bg-[#FEF2F2] text-[#B91C1C] px-3.5 py-2.5 text-xs font-medium">
+                  {authError}
+                </div>
+              )}
+              <button
+                type="submit"
+                className="w-full h-12 rounded-xl bg-[#111315] hover:bg-[#B85A14] text-white font-bold text-sm transition-colors cursor-pointer"
+              >
+                {authMode === 'claim' ? 'تفعيل ودخول لوحة المطعم' : 'دخول إلى اللوحة'}
+              </button>
+            </form>
+            <div className="pt-1">
+              <PWAInstallButton variant="card" label="تثبيت منصة المطاعم" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const navItems: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
+    { id: 'overview', label: 'الملخص والأداء', icon: LayoutDashboard },
+    { id: 'orders', label: 'الطلبات الحية', icon: ClipboardList },
+    { id: 'wallet', label: 'المحفظة والعمولات', icon: Wallet },
+    { id: 'menu', label: 'إدارة القائمة', icon: Utensils },
+    { id: 'info', label: 'معلومات المطعم', icon: Store },
+    { id: 'complaints', label: 'شكاوى العملاء', icon: MessageSquareWarning },
+    { id: 'media', label: 'صور المطعم', icon: ImageIcon },
+    { id: 'branches', label: 'الفروع والتوصيل', icon: Building2 },
+    { id: 'finance', label: 'التقارير المالية', icon: Download },
+    { id: 'employees', label: 'الموظفون والصلاحيات', icon: Users },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F6F6F3] text-[#111315] flex flex-col lg:flex-row">
+      {/* Sidebar */}
+      <aside className="lg:w-64 bg-[#121417] text-white flex flex-col shrink-0 no-print">
+        <div className="p-5 border-b border-white/10">
+          <BrandMark inverted compact />
+          <div className="text-xs text-white/60 mt-2 truncate">{data?.restaurant.name}</div>
+        </div>
+        <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible no-scrollbar">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setSection(item.id)}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  active
+                    ? item.id === 'menu'
+                      ? 'bg-[#15803D] text-white'
+                      : 'bg-[#B85A14] text-white'
+                    : item.id === 'menu'
+                      ? 'text-[#86EFAC] hover:bg-[#15803D]/25 hover:text-white'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="mt-auto hidden lg:block p-4 border-t border-white/10 space-y-2">
+          <div className="text-xs text-white/60 truncate">{user.name}</div>
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="min-h-16 bg-white border-b border-[#E4E2DC] px-4 sm:px-7 py-2 flex flex-wrap items-center justify-between gap-2.5 no-print">
+          <div className="min-w-0">
+            <h1 className="font-display font-bold text-base sm:text-lg text-[#111315] truncate">
+              {navItems.find((n) => n.id === section)?.label}
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {data?.restaurant && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSection('wallet')}
+                  className="h-9 px-3 rounded-lg border border-[#DBD8D0] bg-[#FAFAF8] hover:border-[#B85A14] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  title="رصيد محفظة المطعم"
+                >
+                  <Wallet className="w-3.5 h-3.5 text-[#B85A14]" />
+                  <span className="tabular-nums">{formatEgp(data.walletBalance ?? data.restaurant.walletBalance ?? 0)}</span>
+                </button>
+                <div
+                  role="group"
+                  aria-label="الفتح والإغلاق اليدوي"
+                  className="inline-flex items-center p-0.5 rounded-lg border border-[#DBD8D0] bg-[#F6F6F3]"
+                >
+                  <button
+                    type="button"
+                    disabled={togglingStatus || !data.restaurant.isManuallyClosed}
+                    onClick={() => {
+                      if (data.restaurant.isManuallyClosed) handleToggleAcceptingOrders();
+                    }}
+                    className={`h-8 px-2.5 rounded-md text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:cursor-default ${
+                      !data.restaurant.isManuallyClosed
+                        ? 'bg-[#0F766E] text-white shadow-xs'
+                        : 'text-[#5B5E63] hover:text-[#0F766E]'
+                    }`}
+                  >
+                    <Power className="w-3 h-3 shrink-0" />
+                    <span>مفتوح</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={togglingStatus || Boolean(data.restaurant.isManuallyClosed)}
+                    onClick={() => {
+                      if (!data.restaurant.isManuallyClosed) handleToggleAcceptingOrders();
+                    }}
+                    className={`h-8 px-2.5 rounded-md text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:cursor-default ${
+                      data.restaurant.isManuallyClosed
+                        ? 'bg-[#B91C1C] text-white shadow-xs'
+                        : 'text-[#5B5E63] hover:text-[#B91C1C]'
+                    }`}
+                  >
+                    <span>مغلق يدويًا</span>
+                  </button>
+                </div>
+              </div>
+            )}
+            <PWAInstallButton label="تثبيت منصة المطاعم" />
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((s) => !s)}
+              className={`h-9 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                soundEnabled ? 'border-[#0F766E] text-[#0F766E] bg-[#EDF7F5]' : 'border-[#DBD8D0] text-[#5B5E63]'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{soundEnabled ? 'التنبيه الصوتي مفعل' : 'صامت'}</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="p-5 sm:p-7 space-y-6 flex-1">
+          {!data ? (
+            <div className="h-64 rounded-2xl bg-[#EAE8E2] animate-pulse" />
+          ) : section === 'overview' ? (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { label: 'إجمالي المبيعات', value: formatEgp(data.metrics.grossSales) },
+                  { label: 'طلبات بانتظار التأكيد', value: data.metrics.pendingOrders },
+                  { label: 'صافي مستحقات المطعم', value: formatEgp(data.metrics.netEarnings) },
+                  { label: 'متوسط قيمة الطلب', value: formatEgp(data.metrics.averageOrderValue) },
+                ].map((kpi) => (
+                  <div key={kpi.label} className="bg-white rounded-2xl border border-[#E4E2DC] p-5">
+                    <div className="text-xs text-[#5B5E63]">{kpi.label}</div>
+                    <div className="font-display font-extrabold text-2xl text-[#111315] tabular-nums mt-1.5">
+                      {kpi.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-8 bg-white rounded-2xl border border-[#E4E2DC] p-5 sm:p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="font-display font-bold text-lg">مبيعات الأسبوع (ج.م)</h2>
+                    <span className="text-xs text-[#5B5E63]">نسبة عمولة المنصة: {data.restaurant.commissionRate}٪</span>
+                  </div>
+                  <div className="h-72 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={chartSeries}>
+                        <defs>
+                          <linearGradient id="restSalesGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#B85A14" stopOpacity={0.28} />
+                            <stop offset="100%" stopColor="#B85A14" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#ECEAE4" />
+                        <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#5B5E63' }} />
+                        <YAxis tick={{ fontSize: 12, fill: '#5B5E63' }} />
+                        <Tooltip />
+                        <Area type="monotone" dataKey="sales" stroke="#B85A14" strokeWidth={2.5} fill="url(#restSalesGrad)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E4E2DC] p-5 sm:p-6 space-y-4">
+                  <h2 className="font-display font-bold text-lg">ملخص التشغيل</h2>
+                  <div className="divide-y divide-[#F0EFEA] text-sm">
+                    <div className="py-2.5 flex justify-between">
+                      <span className="text-[#5B5E63]">إجمالي الطلبات</span>
+                      <strong className="tabular-nums">{data.metrics.totalOrders}</strong>
+                    </div>
+                    <div className="py-2.5 flex justify-between">
+                      <span className="text-[#5B5E63]">الطلبات قيد التنفيذ</span>
+                      <strong className="tabular-nums text-[#B85A14]">{data.metrics.activeOrders}</strong>
+                    </div>
+                    <div className="py-2.5 flex justify-between">
+                      <span className="text-[#5B5E63]">الطلبات المكتملة</span>
+                      <strong className="tabular-nums text-[#0F766E]">{data.metrics.completedOrders}</strong>
+                    </div>
+                    <div className="py-2.5 flex justify-between">
+                      <span className="text-[#5B5E63]">الملغاة / المرفوضة</span>
+                      <strong className="tabular-nums text-[#B91C1C]">{data.metrics.cancelledOrders}</strong>
+                    </div>
+                    <div className="py-2.5 flex justify-between">
+                      <span className="text-[#5B5E63]">الرصيد المستحق</span>
+                      <strong className="tabular-nums">{formatEgp(data.metrics.outstandingBalance)}</strong>
+                    </div>
+                  </div>
+                  {data.metrics.lowStockItems > 0 && (
+                    <div className="rounded-xl bg-[#FFFBEB] text-[#92400E] px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                      <span>تنبيه: {data.metrics.lowStockItems} أصناف أوشكت على النفاد</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : section === 'orders' ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 bg-white border border-[#E4E2DC] rounded-xl p-1 flex-wrap">
+                  {[
+                    { id: 'pending' as const, label: 'الطلبات الواردة', count: stageCounts.pending, activeBg: 'bg-[#B45309] text-white' },
+                    { id: 'waiting_for_opening' as const, label: 'بانتظار الفتح', count: stageCounts.waiting_for_opening, activeBg: 'bg-[#D97706] text-white' },
+                    { id: 'accepted' as const, label: 'مقبولة', count: stageCounts.accepted, activeBg: 'bg-[#1E3A5F] text-white' },
+                    { id: 'completed' as const, label: 'مكتملة', count: stageCounts.completed, activeBg: 'bg-[#0F766E] text-white' },
+                    { id: 'cancelled' as const, label: 'مرفوضة / ملغية', count: stageCounts.cancelled, activeBg: 'bg-[#B91C1C] text-white' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => setOrderFilter(f.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        orderFilter === f.id ? f.activeBg : 'text-[#5B5E63] hover:bg-[#F4F3EE]'
+                      }`}
+                    >
+                      <span>{f.label}</span>
+                      <span
+                        className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center tabular-nums ${
+                          orderFilter === f.id ? 'bg-white/25 text-white' : 'bg-[#F0EFEA] text-[#111315]'
+                        }`}
+                      >
+                        {f.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <input
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  placeholder="بحث برقم الطلب أو اسم العميل..."
+                  className="h-10 w-64 rounded-xl border border-[#DBD8D0] bg-white px-3 text-sm"
+                />
+              </div>
+
+              <div className="space-y-4">
+                {filteredOrders.length === 0 && (
+                  <div className="bg-white rounded-2xl border border-[#E4E2DC] p-10 text-center space-y-1">
+                    <div className="font-display font-bold text-base text-[#111315]">
+                      لا توجد طلبات في هذه الخانة حاليًا
+                    </div>
+                    <div className="text-xs text-[#5B5E63]">
+                      عند تغيير حالة أي طلب سيُنقل تلقائيًا إلى الخانة المخصصة له.
+                    </div>
+                  </div>
+                )}
+                {filteredOrders.map((ord) => {
+                  const mins = elapsedMinutes(ord.createdAt);
+                  const delayed = !['completed', 'cancelled', 'rejected'].includes(ord.status) && mins > ord.estimatedPrepMinutes;
+                  return (
+                    <div key={ord.id} className="bg-white rounded-2xl border border-[#E4E2DC] p-5 space-y-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="text-xs text-[#5B5E63] tabular-nums">
+                            {ord.orderNumber} · {formatDateTime(ord.createdAt)} · منذ {mins} دقيقة
+                            {delayed && <span className="text-[#B91C1C] font-bold mr-2">· طلب متأخر</span>}
+                          </div>
+                          <h3 className="font-display font-bold text-lg text-[#111315] mt-0.5">
+                            {ord.customerName} — {ord.customerPhone}
+                          </h3>
+                          <div className="text-xs text-[#5B5E63]">
+                            {ord.branchName} ·{' '}
+                            {ord.fulfillmentType === 'pickup' ? 'استلام من المطعم' : 'توصيل بواسطة المطعم'}
+                          </div>
+                          {ord.fulfillmentType === 'restaurant_delivery' && ord.address && (
+                            <div className="text-xs text-[#3C3F44] mt-1 leading-relaxed">
+                              <strong>عنوان التوصيل ({ord.address.label}):</strong> {ord.address.city} —{' '}
+                              {ord.address.area}، {ord.address.street}، مبنى {ord.address.building}
+                              {ord.address.apartment ? `، شقة ${ord.address.apartment}` : ''}
+                              {ord.address.notes ? ` (${ord.address.notes})` : ''}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-left">
+                          <div className={`text-sm font-bold ${STATUS_TONE[ord.status]}`}>
+                            {STATUS_LABELS_AR[ord.status]}
+                          </div>
+                          <div className="font-bold text-base tabular-nums mt-0.5">
+                            {formatEgp(ord.total)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="divide-y divide-[#F2F1EC] border-t border-b border-[#F0EFEA] py-2 text-sm">
+                        {ord.items.map((item) => {
+                          const sizeOpts = item.selectedOptions.filter((o) => o.kind === 'size');
+                          const addonOpts = item.selectedOptions.filter((o) => o.kind !== 'size');
+                          return (
+                            <div key={item.id} className="py-2 flex items-start justify-between gap-3">
+                              <div className="min-w-0 space-y-0.5">
+                                <div>
+                                  <strong className="tabular-nums">{item.quantity}×</strong>{' '}
+                                  <span className="font-semibold text-[#111315]">{item.name}</span>
+                                </div>
+                                {sizeOpts.length > 0 && (
+                                  <div className="text-xs text-[#3C3F44] pr-3 space-y-0.5">
+                                    {sizeOpts.map((o, idx) => {
+                                      const q = o.quantity ?? 1;
+                                      const unit = o.optionUnitPrice ?? item.basePrice + o.priceDelta;
+                                      const tot = o.optionTotal ?? unit * q;
+                                      return (
+                                        <div key={`${o.optionId}_${idx}`} className="tabular-nums">
+                                          • الحجم: <strong>{o.optionName}</strong> — {q}× {formatEgp(unit)} = <strong>{formatEgp(tot)}</strong>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                {addonOpts.length > 0 && (
+                                  <div className="text-xs text-[#5B5E63] pr-3 space-y-0.5">
+                                    {addonOpts.map((o, idx) => {
+                                      const q = o.quantity ?? 1;
+                                      const unit = o.optionUnitPrice ?? o.priceDelta;
+                                      const tot = o.optionTotal ?? unit * q;
+                                      return (
+                                        <div key={`${o.optionId}_${idx}`} className="tabular-nums">
+                                          + إضافة: {o.optionName} — {q}× {formatEgp(unit)} = {formatEgp(tot)}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                {item.notes && (
+                                  <div className="text-xs text-[#92400E] pr-3">ملاحظة العميل: {item.notes}</div>
+                                )}
+                              </div>
+                              <span className="tabular-nums font-bold text-[#111315] whitespace-nowrap">
+                                {formatEgp(item.lineTotal)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5B5E63]">
+                          <span>
+                            المجموع الفرعي: <strong className="text-[#111315] tabular-nums">{formatEgp(ord.subtotal)}</strong>
+                            {ord.discountAmount > 0 && (
+                              <> · خصم ({ord.couponCode || 'عرض'}): <strong className="text-[#0F766E] tabular-nums">- {formatEgp(ord.discountAmount)}</strong></>
+                            )}
+                            {' '}· التوصيل: <strong className="text-[#111315] tabular-nums">{ord.deliveryFee === 0 ? 'مجاني' : formatEgp(ord.deliveryFee)}</strong>
+                          </span>
+                          <span className="font-bold text-sm text-[#111315] tabular-nums">
+                            الإجمالي النهائي: {formatEgp(ord.total)}
+                          </span>
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const walletBal = data.walletBalance ?? data.restaurant.walletBalance ?? 0;
+                        const commissionRequired = ord.commissionAmount ?? 0;
+                        const insufficientBalance =
+                          ord.status === 'pending' && !ord.commissionDeducted && walletBal < commissionRequired;
+
+                        return (
+                          <div className="space-y-2.5 no-print">
+                            {insufficientBalance && (
+                              <div className="rounded-xl bg-[#FEF2F2] border border-[#FCA5A5] px-3.5 py-2 text-xs text-[#B91C1C] flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                  <strong>رصيد المحفظة غير كافٍ للقبول:</strong> العمولة المطلوبة{' '}
+                                  <strong className="tabular-nums">{formatEgp(commissionRequired)}</strong> ورصيدك الحالي{' '}
+                                  <strong className="tabular-nums">{formatEgp(walletBal)}</strong>. يرجى شحن المحفظة لتفعيل زر القبول (يمكنك رفض الطلب إن رغبت).
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSection('wallet')}
+                                  className="px-2.5 py-1 rounded-lg bg-[#B91C1C] text-white font-bold text-[11px] cursor-pointer"
+                                >
+                                  شحن المحفظة
+                                </button>
+                              </div>
+                            )}
+                            {ord.status === 'waiting_for_opening' && (
+                              <div className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2 text-xs text-[#92400E] font-semibold">
+                                هذا الطلب في قائمة انتظار فتح المطعم — أعد فتح المطعم يدويًا لتحويله تلقائيًا إلى «الطلبات الواردة» ومراجعته.
+                              </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              {ord.status === 'pending' && (
+                                <>
+                                  <select
+                                    value={prepChoice[ord.id] || 30}
+                                    onChange={(e) => setPrepChoice({ ...prepChoice, [ord.id]: Number(e.target.value) })}
+                                    className="h-9 rounded-lg border border-[#DBD8D0] px-2 text-xs"
+                                  >
+                                    <option value={20}>٢٠ دقيقة</option>
+                                    <option value={30}>٣٠ دقيقة</option>
+                                    <option value={45}>٤٥ دقيقة</option>
+                                    <option value={60}>٦٠ دقيقة</option>
+                                  </select>
+                                  <button
+                                    type="button"
+                                    disabled={insufficientBalance}
+                                    onClick={() => updateOrderStatus(ord.id, 'accepted')}
+                                    className="h-9 px-4 rounded-lg bg-[#0F766E] text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                                    title={insufficientBalance ? 'رصيد المحفظة غير كافٍ لخصم العمولة' : 'قبول الطلب وخصم العمولة'}
+                                  >
+                                    قبول الطلب (عمولة {formatEgp(commissionRequired)})
+                                  </button>
+                                  <input
+                                    placeholder="سبب الرفض..."
+                                    value={rejectDraft[ord.id] || ''}
+                                    onChange={(e) => setRejectDraft({ ...rejectDraft, [ord.id]: e.target.value })}
+                                    className="h-9 rounded-lg border border-[#DBD8D0] px-2.5 text-xs w-40"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => updateOrderStatus(ord.id, 'rejected', rejectDraft[ord.id] || 'ازدحام المطبخ حاليًا')}
+                                    className="h-9 px-3 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-xs font-semibold cursor-pointer"
+                                  >
+                                    رفض
+                                  </button>
+                                </>
+                              )}
+                              {ord.status === 'accepted' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateOrderStatus(ord.id, 'completed')}
+                                    className="h-9 px-4 rounded-lg bg-[#0F766E] text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    إكمال الطلب
+                                  </button>
+                                  <input
+                                    placeholder="سبب الإلغاء..."
+                                    value={rejectDraft[ord.id] || ''}
+                                    onChange={(e) => setRejectDraft({ ...rejectDraft, [ord.id]: e.target.value })}
+                                    className="h-9 rounded-lg border border-[#DBD8D0] px-2.5 text-xs w-40"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => updateOrderStatus(ord.id, 'cancelled', rejectDraft[ord.id] || 'تم إلغاء الطلب من المطعم')}
+                                    className="h-9 px-3 rounded-lg bg-[#FEF2F2] text-[#B91C1C] text-xs font-semibold cursor-pointer"
+                                  >
+                                    إلغاء الطلب
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => window.print()}
+                                className="h-9 px-3 rounded-lg border border-[#DBD8D0] text-xs font-semibold inline-flex items-center gap-1.5 mr-auto cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>طباعة الإيصال</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : section === 'menu' ? (
+            <GreenMenuSection
+              menuItems={data.menuItems}
+              foodCategories={data.foodCategories}
+              syncStatus={data.syncStatus}
+              onUpdated={loadDashboard}
+              onToast={showToast}
+            />
+          ) : section === 'media' ? (
+            <div className="bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-6 max-w-3xl">
+              <div>
+                <h2 className="font-display font-bold text-xl">إدارة صور المطعم والشعار</h2>
+                <p className="text-sm text-[#5B5E63] mt-1">
+                  تُحفظ جميع الصور المرفوعة بشكل دائم على الخادم وتظهر تلقائيًا في صفحة مطعمك بتطبيق العملاء.
+                </p>
+              </div>
+              <ImageUploader
+                label="شعار المطعم"
+                value={data.restaurant.logoUrl}
+                onChange={(url) => handleUpdateRestaurantMedia({ logoUrl: url })}
+              />
+              <ImageUploader
+                label="صورة الغلاف الرئيسية"
+                value={data.restaurant.coverUrl}
+                onChange={(url) => handleUpdateRestaurantMedia({ coverUrl: url })}
+              />
+            </div>
+          ) : section === 'branches' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleCreateBranch}
+                className="lg:col-span-5 bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-3.5 h-fit"
+              >
+                <h2 className="font-display font-bold text-xl">إضافة فرع جديد</h2>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#111315]">اسم الفرع *</label>
+                  <input
+                    required
+                    placeholder="مثال: فرع المعادي"
+                    value={branchForm.name}
+                    onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })}
+                    className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#111315]">المدينة / المحافظة *</label>
+                    <input
+                      required
+                      placeholder="مثال: القاهرة"
+                      value={branchForm.city}
+                      onChange={(e) => setBranchForm({ ...branchForm, city: e.target.value })}
+                      className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#111315]">المنطقة / الحي *</label>
+                    <input
+                      required
+                      placeholder="مثال: المعادي الجديدة"
+                      value={branchForm.area}
+                      onChange={(e) => setBranchForm({ ...branchForm, area: e.target.value })}
+                      className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#111315]">العنوان الكامل للفرع *</label>
+                  <input
+                    required
+                    placeholder="اسم الشارع ورقم المبنى"
+                    value={branchForm.address}
+                    onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })}
+                    className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#111315]">رسوم التوصيل (ج.م) *</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={branchForm.deliveryFee}
+                      onChange={(e) => setBranchForm({ ...branchForm, deliveryFee: Number(e.target.value) })}
+                      className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-[#111315]">الحد الأدنى للطلب (ج.م) *</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={branchForm.minOrder}
+                      onChange={(e) => setBranchForm({ ...branchForm, minOrder: Number(e.target.value) })}
+                      className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm tabular-nums"
+                    />
+                  </div>
+                </div>
+                <button type="submit" className="w-full h-11 rounded-xl bg-[#111315] hover:bg-[#B85A14] transition-colors text-white text-sm font-bold cursor-pointer">
+                  إضافة الفرع
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 space-y-4">
+                {data.restaurant.branches.map((br) => (
+                  <div key={br.id} className="bg-white rounded-2xl border border-[#E4E2DC] p-5 flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-display font-bold text-lg">{br.name}</h3>
+                      <p className="text-xs text-[#5B5E63] mt-1">{br.city} — {br.area} · {br.address}</p>
+                      <p className="text-xs text-[#5B5E63] mt-1">
+                        مناطق التوصيل: {br.deliveryAreas.join('، ')}
+                      </p>
+                      <div className="text-xs font-semibold text-[#111315] mt-2 tabular-nums">
+                        توصيل {formatEgp(br.deliveryFee)} · حد أدنى {formatEgp(br.minOrder)} · تحضير {br.prepMinutes} د
+                      </div>
+                    </div>
+                    <button
+                      onClick={async () => {
+                        await apiRequest('restaurant', `/api/restaurant/branches/${br.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ isOpen: !br.isOpen }),
+                        });
+                        loadDashboard();
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer ${
+                        br.isOpen ? 'bg-[#EDF7F5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#B91C1C]'
+                      }`}
+                    >
+                      {br.isOpen ? 'مفتوح' : 'مغلق'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : section === 'finance' ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display font-bold text-xl">التقارير والكشوفات المالية</h2>
+                <div className="flex items-center gap-2 no-print">
+                  <button
+                    onClick={() =>
+                      exportCsv(
+                        `mat3am-masr-finance-${data.restaurant.slug}.csv`,
+                        ['التاريخ', 'نوع الحركة', 'رقم الطلب / المرجع', 'الإجمالي', 'عمولة المنصة', 'الصافي', 'الوسيلة', 'الحالة', 'البيان'],
+                        data.ledger.map((l) => [
+                          formatDateTime(l.createdAt),
+                          REST_LEDGER_LABELS[l.type] || l.type,
+                          l.orderNumber || l.referenceNumber || '-',
+                          l.grossAmount,
+                          l.commissionAmount,
+                          l.netAmount,
+                          l.paymentChannel ? REST_CHANNEL_LABELS[l.paymentChannel] : '-',
+                          l.reversedAt ? 'ملغي بقيد عكسي' : 'ساري',
+                          l.note,
+                        ])
+                      )
+                    }
+                    className="h-9 px-3.5 rounded-lg bg-[#111315] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>تصدير Excel (CSV)</span>
+                  </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="h-9 px-3.5 rounded-lg border border-[#DBD8D0] bg-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>طباعة PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5">
+                  <div className="text-xs text-[#5B5E63]">إجمالي المبيعات</div>
+                  <div className="font-display font-extrabold text-xl tabular-nums mt-1">{formatEgp(data.metrics.grossSales)}</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5">
+                  <div className="text-xs text-[#5B5E63]">عمولات المنصة المستحقة</div>
+                  <div className="font-display font-extrabold text-xl text-[#B85A14] tabular-nums mt-1">{formatEgp(data.metrics.totalCommissions)}</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5">
+                  <div className="text-xs text-[#5B5E63]">العمولات الموردة للمنصة</div>
+                  <div className="font-display font-extrabold text-xl text-[#0F766E] tabular-nums mt-1">{formatEgp(data.metrics.collectedCommissions || 0)}</div>
+                </div>
+                <div className="bg-white rounded-2xl border border-[#FECACA] bg-[#FEF2F2]/40 p-5">
+                  <div className="text-xs text-[#991B1B] font-semibold">المتبقي عليك للمنصة (COD)</div>
+                  <div className={`font-display font-extrabold text-xl tabular-nums mt-1 ${(data.metrics.commissionDue || 0) > 0 ? 'text-[#B91C1C]' : 'text-[#0F766E]'}`}>
+                    {formatEgp(data.metrics.commissionDue || 0)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-[#E4E2DC] overflow-x-auto">
+                <table className="w-full text-sm text-right">
+                  <thead className="bg-[#FAFAF8] text-xs text-[#5B5E63] border-b border-[#E4E2DC]">
+                    <tr>
+                      <th className="p-3.5">التاريخ</th>
+                      <th className="p-3.5">النوع</th>
+                      <th className="p-3.5">رقم الطلب / المرجع</th>
+                      <th className="p-3.5">المبلغ</th>
+                      <th className="p-3.5">الوسيلة</th>
+                      <th className="p-3.5">البيان</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0EFEA]">
+                    {data.ledger.map((l) => {
+                      const amt =
+                        l.type === 'manual_collection'
+                          ? (l.commissionAmount > 0 ? l.commissionAmount : l.netAmount)
+                          : l.type === 'order_commission'
+                            ? l.commissionAmount
+                            : l.type === 'reversal'
+                              ? (l.commissionAmount !== 0 ? l.commissionAmount : l.netAmount)
+                              : l.netAmount;
+                      return (
+                        <tr key={l.id} className={l.reversedAt ? 'opacity-60 bg-[#FAFAFA]' : ''}>
+                          <td className="p-3.5 whitespace-nowrap text-xs">{formatDateTime(l.createdAt)}</td>
+                          <td className="p-3.5 text-xs whitespace-nowrap">
+                            <span className="font-bold">{REST_LEDGER_LABELS[l.type] || l.type}</span>
+                            {l.reversedAt && <div className="text-[10px] text-[#B91C1C] font-bold">مُلغى بقيد عكسي</div>}
+                          </td>
+                          <td className="p-3.5 tabular-nums text-xs">{l.orderNumber || l.referenceNumber || '—'}</td>
+                          <td className="p-3.5 tabular-nums text-xs">
+                            <div className={`font-bold ${amt < 0 ? 'text-[#B91C1C]' : l.type === 'manual_collection' ? 'text-[#0F766E]' : 'text-[#111315]'}`}>
+                              {formatEgp(amt)}
+                            </div>
+                            {l.type === 'order_commission' && (
+                              <div className="text-[10px] text-[#5B5E63]">صافي المطعم: {formatEgp(l.netAmount)}</div>
+                            )}
+                          </td>
+                          <td className="p-3.5 text-xs text-[#5B5E63]">
+                            {l.paymentChannel ? REST_CHANNEL_LABELS[l.paymentChannel] : l.orderNumber ? 'طلب تلقائي' : '—'}
+                          </td>
+                          <td className={`p-3.5 text-xs text-[#5B5E63] ${l.reversedAt ? 'line-through' : ''}`}>{l.note}</td>
+                        </tr>
+                      );
+                    })}
+                    {data.ledger.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-xs text-[#5B5E63]">
+                          لا توجد حركات مالية مسجلة حتى الآن.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : section === 'wallet' ? (
+            <RestaurantWalletSection
+              restaurant={data.restaurant}
+              summary={data.walletSummary}
+              transactions={data.walletTransactions || []}
+              topUpRequests={data.topUpRequests || []}
+              onUpdated={loadDashboard}
+              onToast={showToast}
+            />
+          ) : section === 'info' ? (
+            <RestaurantInfoSection
+              restaurant={data.restaurant}
+              onUpdated={loadDashboard}
+              onToast={showToast}
+            />
+          ) : section === 'complaints' ? (
+            <RestaurantComplaintsSection
+              complaints={data.complaints || []}
+              onUpdated={loadDashboard}
+              onToast={showToast}
+            />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleCreateEmployee}
+                className="lg:col-span-5 bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-3.5 h-fit"
+              >
+                <h2 className="font-display font-bold text-xl">إضافة موظف جديد</h2>
+                <input required placeholder="اسم الموظف" value={empForm.name} onChange={(e) => setEmpForm({ ...empForm, name: e.target.value })} className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm" />
+                <input required type="email" placeholder="البريد الإلكتروني" value={empForm.email} onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })} className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm" />
+                <input required placeholder="رقم الهاتف" value={empForm.phone} onChange={(e) => setEmpForm({ ...empForm, phone: e.target.value })} className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm" />
+                <input required type="password" placeholder="كلمة المرور" value={empForm.password} onChange={(e) => setEmpForm({ ...empForm, password: e.target.value })} className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm" />
+                <select value={empForm.role} onChange={(e) => setEmpForm({ ...empForm, role: e.target.value as 'restaurant_manager' | 'restaurant_staff' })} className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm bg-[#FAFAF8]">
+                  <option value="restaurant_staff">موظف تشغيل وطلبات</option>
+                  <option value="restaurant_manager">مدير فرع</option>
+                </select>
+                <label className="flex items-center gap-2 text-xs text-[#3C3F44]">
+                  <input type="checkbox" checked={empForm.canFinance} onChange={(e) => setEmpForm({ ...empForm, canFinance: e.target.checked })} />
+                  <span>السماح بالاطلاع على التقارير المالية</span>
+                </label>
+                <button type="submit" className="w-full h-11 rounded-xl bg-[#111315] text-white text-sm font-bold cursor-pointer">
+                  إنشاء الحساب
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E4E2DC] divide-y divide-[#F0EFEA] h-fit">
+                {data.employees.map((emp) => (
+                  <div key={emp.id} className="p-4 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-sm">{emp.name}</div>
+                      <div className="text-xs text-[#5B5E63]">{emp.email} · {emp.phone}</div>
+                    </div>
+                    <span className="text-xs font-semibold text-[#B85A14]">
+                      {emp.role === 'restaurant_owner' ? 'مالك المطعم' : emp.role === 'restaurant_manager' ? 'مدير' : 'موظف'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-[#111315] text-white text-sm font-semibold shadow-xl animate-slide-up whitespace-nowrap">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== FILE: restaurant-platform/src/components/GreenMenuSection.tsx =====
+import {
+  Edit3,
+  Eye,
+  EyeOff,
+  Layers,
+  Plus,
+  Sparkles,
+  Trash2,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { CustomizationGroup, MenuItem } from '../../../shared-backend/types.ts';
+import { ImageUploader } from '../ImageUploader.tsx';
+import { ImageWithFallback } from './ImageWithFallback.tsx';
+import { apiRequest } from '../lib/api.ts';
+import { formatEgp } from '../lib/format.ts';
+
+interface SizeDraft {
+  id: string;
+  name: string;
+  price: number;
+  isAvailable: boolean;
+}
+
+interface ExtraDraft {
+  id: string;
+  name: string;
+  priceDelta: number;
+  isAvailable: boolean;
+}
+
+interface Props {
+  menuItems: MenuItem[];
+  foodCategories: string[];
+  syncStatus?: {
+    storageMode: 'supabase' | 'local_json' | 'demo_isolated';
+    supabaseConfigured: boolean;
+  };
+  onUpdated: () => Promise<void> | void;
+  onToast: (msg: string) => void;
+}
+
+const makeId = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+function isSizesGroup(g: CustomizationGroup): boolean {
+  return g.id.startsWith('sizes_') || g.name.includes('الحجم') || g.name.includes('المقاس');
+}
+
+function isExtrasGroup(g: CustomizationGroup): boolean {
+  return g.id.startsWith('extras_') || g.name.includes('إضاف');
+}
+
+export function GreenMenuSection({
+  menuItems,
+  foodCategories,
+  syncStatus,
+  onUpdated,
+  onToast,
+}: Props) {
+  const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
+  const [confirmDeleteMenuId, setConfirmDeleteMenuId] = useState<string | null>(null);
+  const [menuStatusFilter, setMenuStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [menuCategoryFilter, setMenuCategoryFilter] = useState<string>('all');
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [renamingCategory, setRenamingCategory] = useState<{ oldName: string; newName: string } | null>(null);
+  const [savingMenu, setSavingMenu] = useState(false);
+
+  const [menuForm, setMenuForm] = useState({
+    name: '',
+    category: foodCategories[0] || 'أطباق رئيسية',
+    description: '',
+    basePrice: 120,
+    imageUrl: '',
+    isEnabled: true,
+  });
+
+  // Sizes & extras builders
+  const [sizes, setSizes] = useState<SizeDraft[]>([]);
+  const [sizesRequired, setSizesRequired] = useState(true);
+  const [extras, setExtras] = useState<ExtraDraft[]>([]);
+  const [extrasRequired, setExtrasRequired] = useState(false);
+  const [otherGroups, setOtherGroups] = useState<CustomizationGroup[]>([]);
+
+  const resetMenuForm = () => {
+    setEditingMenuId(null);
+    setMenuForm({
+      name: '',
+      category: foodCategories[0] || 'أطباق رئيسية',
+      description: '',
+      basePrice: 120,
+      imageUrl: '',
+      isEnabled: true,
+    });
+    setSizes([]);
+    setSizesRequired(true);
+    setExtras([]);
+    setExtrasRequired(false);
+    setOtherGroups([]);
+  };
+
+  const handleStartEdit = (item: MenuItem) => {
+    setEditingMenuId(item.id);
+    const enabled = item.isActive !== false && item.isSoldOut !== true && item.isAvailable !== false;
+    setMenuForm({
+      name: item.name,
+      category: item.category,
+      description: item.description || '',
+      basePrice: item.basePrice,
+      imageUrl: item.imageUrl || '',
+      isEnabled: enabled,
+    });
+
+    const groups = Array.isArray(item.customizationGroups) ? item.customizationGroups : [];
+    const sGrp = groups.find(isSizesGroup);
+    const eGrp = groups.find(isExtrasGroup);
+    setSizes(
+      sGrp
+        ? sGrp.options.map((o) => ({
+            id: o.id,
+            name: o.name,
+            price: Math.max(0, Math.round((item.basePrice + o.priceDelta) * 100) / 100),
+            isAvailable: o.isAvailable !== false,
+          }))
+        : []
+    );
+    setSizesRequired(sGrp ? Boolean(sGrp.required) : true);
+    setExtras(
+      eGrp
+        ? eGrp.options.map((o) => ({
+            id: o.id,
+            name: o.name,
+            priceDelta: Math.max(0, o.priceDelta),
+            isAvailable: o.isAvailable !== false,
+          }))
+        : []
+    );
+    setExtrasRequired(eGrp ? Boolean(eGrp.required) : false);
+    setOtherGroups(groups.filter((g) => g !== sGrp && g !== eGrp));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const buildCustomizationGroups = (effectiveBasePrice: number): CustomizationGroup[] => {
+    const groups: CustomizationGroup[] = [];
+    const cleanSizes = sizes.filter((s) => s.name.trim().length > 0);
+    if (cleanSizes.length > 0) {
+      groups.push({
+        id: editingMenuId ? `sizes_${editingMenuId}` : makeId('sizes'),
+        name: 'اختر الحجم',
+        type: 'single',
+        required: sizesRequired,
+        minSelect: sizesRequired ? 1 : 0,
+        maxSelect: 1,
+        options: cleanSizes.map((s) => ({
+          id: s.id,
+          name: s.name.trim(),
+          priceDelta: Math.round((Number(s.price) - effectiveBasePrice) * 100) / 100,
+          isAvailable: s.isAvailable,
+        })),
+      });
+    }
+    const cleanExtras = extras.filter((ex) => ex.name.trim().length > 0);
+    if (cleanExtras.length > 0) {
+      groups.push({
+        id: editingMenuId ? `extras_${editingMenuId}` : makeId('extras'),
+        name: 'إضافات اختيارية',
+        type: 'multiple',
+        required: extrasRequired,
+        minSelect: extrasRequired ? 1 : 0,
+        maxSelect: cleanExtras.length,
+        options: cleanExtras.map((ex) => ({
+          id: ex.id,
+          name: ex.name.trim(),
+          priceDelta: Math.max(0, Math.round(Number(ex.priceDelta) * 100) / 100),
+          isAvailable: ex.isAvailable,
+        })),
+      });
+    }
+    return [...groups, ...otherGroups];
+  };
+
+  const handleSaveMenuItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingMenu) return;
+    const cleanSizes = sizes.filter((s) => s.name.trim().length > 0);
+    const basePriceNum = Number(menuForm.basePrice);
+    const effectiveBase =
+      cleanSizes.length > 0 && (!Number.isFinite(basePriceNum) || basePriceNum <= 0)
+        ? Math.min(...cleanSizes.map((s) => Math.max(1, Number(s.price))))
+        : basePriceNum;
+
+    if (!menuForm.name.trim()) {
+      onToast('يرجى إدخال اسم الصنف.');
+      return;
+    }
+    if (!Number.isFinite(effectiveBase) || effectiveBase <= 0) {
+      onToast('يرجى إدخال سعر أساسي صحيح أو إضافة حجم بسعر أكبر من صفر.');
+      return;
+    }
+
+    setSavingMenu(true);
+    try {
+      const payload = {
+        name: menuForm.name.trim(),
+        category: menuForm.category,
+        description: menuForm.description.trim(),
+        basePrice: effectiveBase,
+        imageUrl: menuForm.imageUrl.trim(),
+        isActive: menuForm.isEnabled,
+        isSoldOut: !menuForm.isEnabled,
+        isAvailable: menuForm.isEnabled,
+        customizationGroups: buildCustomizationGroups(effectiveBase),
+      };
+      if (editingMenuId) {
+        await apiRequest('restaurant', `/api/restaurant/menu/${editingMenuId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        onToast('تم حفظ تعديلات الصنف ومزامنتها فورًا مع تطبيق العملاء.');
+      } else {
+        await apiRequest('restaurant', '/api/restaurant/menu', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        onToast('تم إضافة الصنف الجديد ومزامنته فورًا مع تطبيق العملاء.');
+      }
+      resetMenuForm();
+      await onUpdated();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر حفظ الصنف.');
+    } finally {
+      setSavingMenu(false);
+    }
+  };
+
+  const handleDeleteMenuItem = async (id: string) => {
+    try {
+      await apiRequest('restaurant', `/api/restaurant/menu/${id}`, { method: 'DELETE' });
+      setConfirmDeleteMenuId(null);
+      if (editingMenuId === id) resetMenuForm();
+      onToast('تم حذف الصنف نهائيًا واختفاؤه من قائمة العملاء.');
+      await onUpdated();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر حذف الصنف.');
+    }
+  };
+
+  const handleToggleItemEnabled = async (item: MenuItem) => {
+    const currentlyEnabled = item.isActive !== false && item.isSoldOut !== true && item.isAvailable !== false;
+    const nextEnabled = !currentlyEnabled;
+    try {
+      await apiRequest('restaurant', `/api/restaurant/menu/${item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          isActive: nextEnabled,
+          isSoldOut: !nextEnabled,
+          isAvailable: nextEnabled,
+        }),
+      });
+      onToast(nextEnabled ? `تم تفعيل «${item.name}».` : `تم تعطيل «${item.name}».`);
+      await onUpdated();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر تحديث حالة الصنف.');
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newCategoryName.trim();
+    if (name.length < 2) return;
+    try {
+      await apiRequest('restaurant', '/api/restaurant/menu-categories', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      });
+      setNewCategoryName('');
+      onToast(`تم إضافة تصنيف «${name}».`);
+      await onUpdated();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر إضافة التصنيف.');
+    }
+  };
+
+  const handleRenameCategory = async () => {
+    if (!renamingCategory || renamingCategory.newName.trim().length < 2) return;
+    try {
+      await apiRequest('restaurant', '/api/restaurant/menu-categories', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          oldName: renamingCategory.oldName,
+          newName: renamingCategory.newName.trim(),
+        }),
+      });
+      setRenamingCategory(null);
+      onToast('تم تعديل اسم التصنيف ومزامنته.');
+      await onUpdated();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر تعديل التصنيف.');
+    }
+  };
+
+  const handleDeleteCategory = async (name: string) => {
+    try {
+      await apiRequest('restaurant', `/api/restaurant/menu-categories/${encodeURIComponent(name)}`, {
+        method: 'DELETE',
+      });
+      onToast(`تم حذف تصنيف «${name}».`);
+      await onUpdated();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر حذف التصنيف.');
+    }
+  };
+
+  const isItemEnabled = (m: MenuItem) => m.isActive !== false && m.isSoldOut !== true && m.isAvailable !== false;
+
+  const filteredItems = menuItems.filter((item) => {
+    if (menuCategoryFilter !== 'all' && item.category !== menuCategoryFilter) return false;
+    if (menuStatusFilter === 'active') return isItemEnabled(item);
+    if (menuStatusFilter === 'inactive') return !isItemEnabled(item);
+    return true;
+  });
+
+  const activeCount = menuItems.filter(isItemEnabled).length;
+  const inactiveCount = menuItems.length - activeCount;
+
+  return (
+    <div className="space-y-4">
+      {/* Compact Green Header */}
+      <div className="rounded-xl border border-[#86EFAC] bg-[#F0FDF4] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#15803D] text-white flex items-center justify-center shrink-0">
+            <UtensilsCrossed className="w-4 h-4" />
+          </div>
+          <h2 className="font-display font-bold text-base text-[#14532D]">إدارة المنيو</h2>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-bold">
+          <span className="px-2 py-0.5 rounded bg-white border border-[#BBF7D0] text-[#14532D] tabular-nums">
+            الكل: {menuItems.length}
+          </span>
+          <span className="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#166534] tabular-nums">
+            مفعّل: {activeCount}
+          </span>
+          <span className="px-2 py-0.5 rounded bg-[#F1F5F9] text-[#475569] tabular-nums">
+            معطّل: {inactiveCount}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Form Column */}
+        <div className="lg:col-span-5 space-y-4 h-fit">
+          <form
+            onSubmit={handleSaveMenuItem}
+            className="bg-white rounded-xl border-2 border-[#BBF7D0] p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCFCE7]">
+              <h3 className="font-display font-bold text-base text-[#14532D]">
+                {editingMenuId ? 'تعديل الصنف' : 'إضافة صنف جديد'}
+              </h3>
+              {editingMenuId && (
+                <button
+                  type="button"
+                  onClick={resetMenuForm}
+                  className="text-xs font-semibold text-[#166534] hover:text-[#14532D] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>إلغاء</span>
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#14532D]">اسم الصنف *</label>
+              <input
+                required
+                placeholder="مثال: بيتزا مارجريتا، شاورما فراخ..."
+                value={menuForm.name}
+                onChange={(e) => setMenuForm({ ...menuForm, name: e.target.value })}
+                className="w-full h-10 rounded-xl border border-[#BBF7D0] px-3 text-sm focus:border-[#15803D] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-[#14532D]">التصنيف</label>
+                <select
+                  value={menuForm.category}
+                  onChange={(e) => setMenuForm({ ...menuForm, category: e.target.value })}
+                  className="w-full h-10 rounded-xl border border-[#BBF7D0] px-3 text-sm bg-[#F0FDF4] focus:border-[#15803D] focus:outline-none"
+                >
+                  {foodCategories.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-[#14532D]">السعر الأساسي (ج.م) *</label>
+                <input
+                  required={sizes.length === 0}
+                  type="number"
+                  min={0}
+                  step="0.5"
+                  value={menuForm.basePrice}
+                  onChange={(e) => setMenuForm({ ...menuForm, basePrice: Number(e.target.value) })}
+                  className="w-full h-10 rounded-xl border border-[#BBF7D0] px-3 text-sm tabular-nums focus:border-[#15803D] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-[#14532D]">الوصف (اختياري)</label>
+              <textarea
+                rows={2}
+                placeholder="وصف مختصر للصنف..."
+                value={menuForm.description}
+                onChange={(e) => setMenuForm({ ...menuForm, description: e.target.value })}
+                className="w-full rounded-xl border border-[#BBF7D0] px-3 py-1.5 text-sm focus:border-[#15803D] focus:outline-none"
+              />
+            </div>
+
+            {/* Sizes Builder */}
+            <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#14532D]">
+                  <Layers className="w-4 h-4 text-[#15803D]" />
+                  <span>الأحجام والأسعار (اختياري)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSizes((prev) => [
+                      ...prev,
+                      {
+                        id: makeId('sz'),
+                        name: prev.length === 0 ? 'صغير' : prev.length === 1 ? 'وسط' : 'كبير',
+                        price: Math.max(10, Number(menuForm.basePrice) || 100),
+                        isAvailable: true,
+                      },
+                    ])
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>إضافة حجم</span>
+                </button>
+              </div>
+              {sizes.length > 0 && (
+                <>
+                  <label className="flex items-center gap-2 text-[11px] font-semibold text-[#166534] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sizesRequired}
+                      onChange={(e) => setSizesRequired(e.target.checked)}
+                    />
+                    <span>إلزام العميل باختيار حجم قبل الإضافة للسلة</span>
+                  </label>
+                  <div className="space-y-2">
+                    {sizes.map((s) => (
+                      <div key={s.id} className="flex items-center gap-2">
+                        <input
+                          placeholder="اسم الحجم (مثال: كبير)"
+                          value={s.name}
+                          onChange={(e) =>
+                            setSizes((prev) => prev.map((x) => (x.id === s.id ? { ...x, name: e.target.value } : x)))
+                          }
+                          className="flex-1 h-9 rounded-lg border border-[#BBF7D0] bg-white px-2.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.5"
+                          placeholder="السعر"
+                          value={s.price}
+                          onChange={(e) =>
+                            setSizes((prev) =>
+                              prev.map((x) => (x.id === s.id ? { ...x, price: Number(e.target.value) } : x))
+                            )
+                          }
+                          className="w-24 h-9 rounded-lg border border-[#BBF7D0] bg-white px-2 text-xs tabular-nums text-center"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSizes((prev) => prev.filter((x) => x.id !== s.id))}
+                          className="p-1.5 rounded-lg text-[#B91C1C] hover:bg-[#FEE2E2] cursor-pointer"
+                          aria-label="حذف الحجم"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Optional Extras Builder */}
+            <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#14532D]">
+                  <Sparkles className="w-4 h-4 text-[#15803D]" />
+                  <span>الإضافات الاختيارية</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExtras((prev) => [
+                      ...prev,
+                      { id: makeId('ex'), name: '', priceDelta: 15, isAvailable: true },
+                    ])
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>إضافة خيار</span>
+                </button>
+              </div>
+              {extras.length > 0 && (
+                <>
+                  <label className="flex items-center gap-2 text-[11px] font-semibold text-[#166534] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={extrasRequired}
+                      onChange={(e) => setExtrasRequired(e.target.checked)}
+                    />
+                    <span>إجباري (دعها غير محددة لإبقاء الإضافات اختيارية)</span>
+                  </label>
+                  <div className="space-y-2">
+                    {extras.map((ex) => (
+                      <div key={ex.id} className="flex items-center gap-1.5">
+                        <input
+                          placeholder="اسم الإضافة (مثال: جبنة إضافية)"
+                          value={ex.name}
+                          onChange={(e) =>
+                            setExtras((prev) =>
+                              prev.map((x) => (x.id === ex.id ? { ...x, name: e.target.value } : x))
+                            )
+                          }
+                          className="flex-1 h-9 rounded-lg border border-[#BBF7D0] bg-white px-2.5 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.5"
+                          placeholder="+السعر"
+                          value={ex.priceDelta}
+                          onChange={(e) =>
+                            setExtras((prev) =>
+                              prev.map((x) => (x.id === ex.id ? { ...x, priceDelta: Number(e.target.value) } : x))
+                            )
+                          }
+                          className="w-20 h-9 rounded-lg border border-[#BBF7D0] bg-white px-2 text-xs tabular-nums text-center"
+                        />
+                        <label className="text-[10px] font-semibold text-[#166534] flex items-center gap-1 px-1 cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={ex.isAvailable}
+                            onChange={(e) =>
+                              setExtras((prev) =>
+                                prev.map((x) => (x.id === ex.id ? { ...x, isAvailable: e.target.checked } : x))
+                              )
+                            }
+                          />
+                          <span>متاح</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setExtras((prev) => prev.filter((x) => x.id !== ex.id))}
+                          className="p-1.5 rounded-lg text-[#B91C1C] hover:bg-[#FEE2E2] cursor-pointer"
+                          aria-label="حذف الإضافة"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 cursor-pointer text-xs font-bold text-[#14532D]">
+              <input
+                type="checkbox"
+                checked={menuForm.isEnabled}
+                onChange={(e) => setMenuForm({ ...menuForm, isEnabled: e.target.checked })}
+              />
+              <span>مفعّل وظاهر للعملاء</span>
+            </label>
+
+            {/* Optional Image Uploader */}
+            <div className="space-y-1.5">
+              <ImageUploader
+                label="صورة الصنف (اختياري)"
+                value={menuForm.imageUrl}
+                onChange={(url) => setMenuForm({ ...menuForm, imageUrl: url })}
+              />
+              {menuForm.imageUrl && (
+                <button
+                  type="button"
+                  onClick={() => setMenuForm({ ...menuForm, imageUrl: '' })}
+                  className="text-xs font-semibold text-[#B91C1C] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>إزالة الصورة الحالية</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingMenu}
+              className="w-full h-11 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              {editingMenuId ? <Edit3 className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              <span>
+                {savingMenu
+                  ? 'جارٍ الحفظ والمزامنة...'
+                  : editingMenuId
+                    ? 'حفظ تعديلات الصنف'
+                    : 'إضافة الصنف للقائمة'}
+              </span>
+            </button>
+          </form>
+
+          {/* Green Category Management Card */}
+          <div className="bg-white rounded-2xl border border-[#BBF7D0] p-5 space-y-3">
+            <h3 className="font-display font-bold text-base text-[#14532D]">إدارة تصنيفات المنيو</h3>
+            <form onSubmit={handleAddCategory} className="flex gap-2">
+              <input
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="تصنيف جديد (مثل: مشروبات ساخنة)"
+                className="flex-1 h-9 rounded-xl border border-[#BBF7D0] px-3 text-xs bg-[#F0FDF4]"
+              />
+              <button
+                type="submit"
+                className="h-9 px-3.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold cursor-pointer"
+              >
+                إضافة
+              </button>
+            </form>
+            <div className="flex flex-wrap gap-2">
+              {foodCategories.map((cat) => {
+                const count = menuItems.filter((m) => m.category === cat).length;
+                const isRenaming = renamingCategory?.oldName === cat;
+                if (isRenaming) {
+                  return (
+                    <div key={cat} className="flex items-center gap-1 bg-[#F0FDF4] border border-[#86EFAC] rounded-lg px-2 py-1">
+                      <input
+                        value={renamingCategory.newName}
+                        onChange={(e) => setRenamingCategory({ oldName: cat, newName: e.target.value })}
+                        className="h-6 w-28 text-xs px-1.5 rounded border border-[#BBF7D0] bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleRenameCategory}
+                        className="text-[11px] font-bold text-[#15803D] px-1 cursor-pointer"
+                      >
+                        حفظ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenamingCategory(null)}
+                        className="text-[11px] text-[#5B5E63] px-1 cursor-pointer"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    key={cat}
+                    className="inline-flex items-center gap-1.5 bg-[#DCFCE7] border border-[#BBF7D0] rounded-lg px-2.5 py-1 text-xs"
+                  >
+                    <span className="font-semibold text-[#14532D]">{cat}</span>
+                    <span className="text-[11px] text-[#166534] tabular-nums">({count})</span>
+                    <button
+                      type="button"
+                      onClick={() => setRenamingCategory({ oldName: cat, newName: cat })}
+                      className="text-[#166534] hover:text-[#14532D] cursor-pointer"
+                      aria-label={`تعديل ${cat}`}
+                    >
+                      <Edit3 className="w-3 h-3" />
+                    </button>
+                    {count === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(cat)}
+                        className="text-[#B91C1C] hover:opacity-75 cursor-pointer"
+                        aria-label={`حذف ${cat}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Items List Column */}
+        <div className="lg:col-span-7 space-y-3">
+          <div className="bg-white rounded-xl border border-[#BBF7D0] p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'الكل' },
+                  { id: 'active', label: 'مفعّل' },
+                  { id: 'inactive', label: 'معطّل' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setMenuStatusFilter(f.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    menuStatusFilter === f.id
+                      ? 'bg-[#15803D] text-white'
+                      : 'bg-[#F0FDF4] text-[#166534] hover:bg-[#DCFCE7]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <select
+              value={menuCategoryFilter}
+              onChange={(e) => setMenuCategoryFilter(e.target.value)}
+              className="h-8 rounded-lg border border-[#BBF7D0] px-2.5 text-xs bg-[#F0FDF4] text-[#14532D]"
+            >
+              <option value="all">كل التصنيفات</option>
+              {foodCategories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2.5">
+            {filteredItems.map((item) => {
+              const enabled = isItemEnabled(item);
+              const sGrp = (item.customizationGroups || []).find(isSizesGroup);
+              const eGrp = (item.customizationGroups || []).find(isExtrasGroup);
+              return (
+                <div
+                  key={item.id}
+                  className={`bg-white rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center gap-3 transition-colors ${
+                    !enabled
+                      ? 'border-[#CBD5E1] opacity-75'
+                      : 'border-[#BBF7D0] hover:border-[#15803D]'
+                  }`}
+                >
+                  {item.imageUrl ? (
+                    <ImageWithFallback
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className={`w-16 h-16 rounded-lg object-cover bg-[#F0FDF4] shrink-0 ${
+                        !enabled ? 'grayscale opacity-70' : ''
+                      }`}
+                    />
+                  ) : null}
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-[#5B5E63]">
+                      <span className="font-semibold text-[#166534]">{item.category}</span>
+                      {enabled ? (
+                        <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#166534] font-bold">مفعّل</span>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569] font-bold">معطّل</span>
+                      )}
+                      {sGrp && sGrp.options.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-bold">
+                          {sGrp.options.length} أحجام
+                        </span>
+                      )}
+                      {eGrp && eGrp.options.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#F0FDF4] border border-[#BBF7D0] text-[#15803D] font-bold">
+                          {eGrp.options.length} إضافات
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-display font-bold text-sm truncate mt-0.5 text-[#111315]">
+                      {item.name}
+                    </div>
+                    <div className="text-xs font-extrabold text-[#15803D] tabular-nums mt-0.5">
+                      {formatEgp(item.basePrice)}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleItemEnabled(item)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1 border transition-colors ${
+                        enabled
+                          ? 'bg-[#DCFCE7] text-[#166534] border-[#86EFAC] hover:bg-[#BBF7D0]'
+                          : 'bg-[#14532D] text-white border-[#14532D]'
+                      }`}
+                    >
+                      {enabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <span>{enabled ? 'مفعّل' : 'تفعيل'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(item)}
+                      className="p-2 rounded-lg text-[#15803D] hover:bg-[#DCFCE7] cursor-pointer"
+                      aria-label="تعديل"
+                      title="تعديل الصنف"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    {confirmDeleteMenuId === item.id ? (
+                      <div className="inline-flex items-center gap-1 bg-[#FEF2F2] border border-[#FCA5A5] rounded-lg px-2 py-1">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMenuItem(item.id)}
+                          className="text-xs font-bold text-[#B91C1C] cursor-pointer"
+                        >
+                          تأكيد الحذف
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteMenuId(null)}
+                          className="text-xs text-[#5B5E63] px-1 cursor-pointer"
+                        >
+                          إلغاء
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteMenuId(item.id)}
+                        className="p-2 rounded-lg text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+                        aria-label="حذف"
+                        title="حذف الصنف"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {filteredItems.length === 0 && (
+              <div className="bg-white rounded-2xl border border-[#BBF7D0] p-8 text-center text-sm text-[#166534]">
+                لا توجد أصناف مطابقة للفلتر الحالي. أضف أول صنف من النموذج الأخضر.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+===== FILE: restaurant-platform/src/components/RestaurantInfoSection.tsx =====
+import { Clock, MapPin, Plus, Save, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type {
+  DayOfWeekKey,
+  Restaurant,
+  RestaurantWorkingDay,
+} from '../../../shared-backend/types.ts';
+import {
+  DAY_LABELS_AR,
+  ORDERED_DAYS,
+  createDefaultWorkingHours,
+  formatTimeAr,
+} from '../../../shared-backend/workingHours.ts';
+import { ImageUploader } from '../ImageUploader.tsx';
+import { apiRequest } from '../lib/api.ts';
+
+interface Props {
+  restaurant: Restaurant;
+  onUpdated: () => Promise<void> | void;
+  onToast: (msg: string) => void;
+}
+
+export function RestaurantInfoSection({ restaurant, onUpdated, onToast }: Props) {
+  const [saving, setSaving] = useState(false);
+  const [galleryInput, setGalleryInput] = useState('');
+  const [form, setForm] = useState({
+    name: restaurant.name || '',
+    address: restaurant.address || restaurant.branches?.[0]?.address || '',
+    city: restaurant.city || restaurant.branches?.[0]?.city || '',
+    district: restaurant.district || restaurant.branches?.[0]?.area || '',
+    additionalInfo: restaurant.additionalInfo || '',
+    logoUrl: restaurant.logoUrl || '',
+    coverUrl: restaurant.coverUrl || '',
+    galleryUrls: Array.isArray(restaurant.galleryUrls) ? [...restaurant.galleryUrls] : [],
+  });
+  const [workingHours, setWorkingHours] = useState<RestaurantWorkingDay[]>(() => {
+    if (Array.isArray(restaurant.workingHours) && restaurant.workingHours.length > 0) {
+      const map = new Map(restaurant.workingHours.map((d) => [d.day, d]));
+      return ORDERED_DAYS.map((day) => map.get(day) || { day, isDayOff: true, periods: [] });
+    }
+    return createDefaultWorkingHours();
+  });
+
+  useEffect(() => {
+    setForm({
+      name: restaurant.name || '',
+      address: restaurant.address || restaurant.branches?.[0]?.address || '',
+      city: restaurant.city || restaurant.branches?.[0]?.city || '',
+      district: restaurant.district || restaurant.branches?.[0]?.area || '',
+      additionalInfo: restaurant.additionalInfo || '',
+      logoUrl: restaurant.logoUrl || '',
+      coverUrl: restaurant.coverUrl || '',
+      galleryUrls: Array.isArray(restaurant.galleryUrls) ? [...restaurant.galleryUrls] : [],
+    });
+    if (Array.isArray(restaurant.workingHours) && restaurant.workingHours.length > 0) {
+      const map = new Map(restaurant.workingHours.map((d) => [d.day, d]));
+      setWorkingHours(ORDERED_DAYS.map((day) => map.get(day) || { day, isDayOff: true, periods: [] }));
+    }
+  }, [restaurant]);
+
+  const updateDay = (day: DayOfWeekKey, updater: (prev: RestaurantWorkingDay) => RestaurantWorkingDay) => {
+    setWorkingHours((prev) => prev.map((d) => (d.day === day ? updater(d) : d)));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        name: form.name.trim(),
+        address: form.address.trim(),
+        city: form.city.trim(),
+        district: form.district.trim(),
+        additionalInfo: form.additionalInfo.trim(),
+        logoUrl: form.logoUrl,
+        coverUrl: form.coverUrl,
+        galleryUrls: form.galleryUrls,
+        workingHours,
+      };
+
+      await apiRequest('restaurant', '/api/restaurant/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      await onUpdated();
+      onToast('تم حفظ معلومات المطعم وساعات العمل ومزامنتها فورًا مع تطبيق العملاء.');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'تعذر حفظ معلومات المطعم.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openStatus = restaurant.openStatus;
+  const isSuspended = restaurant.status !== 'active';
+
+  return (
+    <form onSubmit={handleSave} className="space-y-6 max-w-5xl">
+      {/* Live Status Banner */}
+      <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display font-bold text-xl">معلومات المطعم وساعات العمل</h2>
+          <p className="text-xs text-[#5B5E63] mt-1">
+            أي تعديل هنا يُحفظ في قاعدة البيانات المشتركة وينعكس تلقائيًا وفوريًا في تطبيق العملاء بتوقيت القاهرة (Africa/Cairo).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {openStatus && (
+            <span
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                openStatus.isOpen ? 'bg-[#EDF7F5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#B91C1C]'
+              }`}
+            >
+              {openStatus.labelAr}
+              {openStatus.currentCairoTime ? ` · ${formatTimeAr(openStatus.currentCairoTime)} (القاهرة)` : ''}
+            </span>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="h-10 px-5 rounded-xl bg-[#B85A14] hover:bg-[#111315] text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'جارٍ الحفظ...' : 'حفظ جميع التعديلات'}</span>
+          </button>
+        </div>
+      </div>
+
+      {isSuspended && (
+        <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+          تنبيه: حالة المطعم الإدارية حاليًا غير نشطة ({restaurant.status}). لا يمكن تجاوز قرار الإدارة الرئيسية عبر ساعات العمل أو زر الفتح.
+        </div>
+      )}
+
+      {/* Read-Only Admin Fields Notice */}
+      <div className="bg-[#FAFAF8] rounded-2xl border border-[#E4E2DC] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4">
+          <span>
+            <strong className="text-[#5B5E63]">التصنيفات المعتمدة: </strong>
+            <span className="font-bold text-[#111315]">
+              {restaurant.categoryNamesAr && restaurant.categoryNamesAr.length > 0
+                ? restaurant.categoryNamesAr.join('، ')
+                : restaurant.category || 'غير محدد'}
+            </span>
+          </span>
+          <span>
+            <strong className="text-[#5B5E63]">نسبة العمولة: </strong>
+            <span className="font-bold text-[#111315] tabular-nums">{restaurant.commissionRate}٪</span>
+          </span>
+        </div>
+        <span className="text-[#5B5E63]">هذه الحقول تُدار حصريًا من لوحة الإدارة الرئيسية (Super Admin)</span>
+      </div>
+
+      {/* Basic Info */}
+      <section className="bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-4">
+        <h3 className="font-display font-bold text-lg">البيانات الأساسية</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#3C3F44] mb-1">اسم المطعم *</label>
+            <input
+              required
+              minLength={2}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#3C3F44] mb-1">معلومات إضافية للعملاء</label>
+            <textarea
+              rows={2}
+              placeholder="مثال: جميع اللحوم بلدي طازجة يوميًا — خدمة التغليف الحراري متوفرة."
+              value={form.additionalInfo}
+              onChange={(e) => setForm({ ...form, additionalInfo: e.target.value })}
+              className="w-full rounded-xl border border-[#DBD8D0] p-3 text-sm"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Location */}
+      <section className="bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-4">
+        <h3 className="font-display font-bold text-lg flex items-center gap-2">
+          <MapPin className="w-4 h-4 text-[#B85A14]" />
+          <span>العنوان والموقع</span>
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#3C3F44] mb-1">المدينة / المحافظة</label>
+            <input
+              value={form.city}
+              onChange={(e) => setForm({ ...form, city: e.target.value })}
+              className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[#3C3F44] mb-1">المنطقة / الحي</label>
+            <input
+              value={form.district}
+              onChange={(e) => setForm({ ...form, district: e.target.value })}
+              className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-semibold text-[#3C3F44] mb-1">العنوان التفصيلي</label>
+            <input
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+              className="w-full h-10 rounded-xl border border-[#DBD8D0] px-3 text-sm"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Branding & Photos */}
+      <section className="bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-5">
+        <h3 className="font-display font-bold text-lg">الشعار والغلاف ومعرض صور المطعم</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <ImageUploader
+            label="شعار المطعم (Logo)"
+            value={form.logoUrl}
+            onChange={(url) => setForm((f) => ({ ...f, logoUrl: url }))}
+          />
+          <ImageUploader
+            label="صورة الغلاف (Cover)"
+            value={form.coverUrl}
+            onChange={(url) => setForm((f) => ({ ...f, coverUrl: url }))}
+          />
+        </div>
+        <div className="space-y-3 pt-2 border-t border-[#F0EFEA]">
+          <div className="text-xs font-bold text-[#3C3F44]">صور إضافية للمطعم ({form.galleryUrls.length}/16)</div>
+          <ImageUploader
+            label="رفع صورة جديدة للمعرض"
+            value={galleryInput}
+            onChange={(url) => {
+              if (!url) return;
+              setForm((f) => ({
+                ...f,
+                galleryUrls: f.galleryUrls.includes(url) ? f.galleryUrls : [...f.galleryUrls, url].slice(0, 16),
+              }));
+              setGalleryInput('');
+            }}
+          />
+          {form.galleryUrls.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {form.galleryUrls.map((url, idx) => (
+                <div key={`${url}_${idx}`} className="relative group rounded-xl overflow-hidden border border-[#E4E2DC] aspect-video bg-[#F6F6F3]">
+                  <img src={url} alt={`صورة ${idx + 1}`} className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, galleryUrls: f.galleryUrls.filter((_, i) => i !== idx) }))}
+                    className="absolute top-1.5 left-1.5 p-1.5 rounded-lg bg-[#111315]/80 text-white hover:bg-[#B91C1C] cursor-pointer"
+                    aria-label="حذف الصورة"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Working Hours Section (Africa/Cairo) */}
+      <section className="bg-white rounded-2xl border border-[#E4E2DC] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display font-bold text-lg flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#B85A14]" />
+              <span>ساعات العمل الأسبوعية (توقيت القاهرة: Africa/Cairo)</span>
+            </h3>
+            <p className="text-xs text-[#5B5E63] mt-1">
+              يمكنك إضافة أكثر من فترة عمل في اليوم الواحد، ودعم الفترات الممتدة بعد منتصف الليل (مثال: 18:00 إلى 02:00).
+            </p>
+          </div>
+          {openStatus?.nextOpeningLabel && !openStatus.isOpen && (
+            <span className="text-xs font-semibold text-[#B85A14] bg-[#FFF7ED] border border-[#FED7AA] px-3 py-1.5 rounded-lg">
+              موعد الفتح القادم: {openStatus.nextOpeningLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="divide-y divide-[#F0EFEA] border border-[#E4E2DC] rounded-xl overflow-hidden">
+          {workingHours.map((dayItem) => (
+            <div key={dayItem.day} className="p-4 flex flex-col gap-3 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="font-bold text-sm w-20">{DAY_LABELS_AR[dayItem.day]}</span>
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={dayItem.isDayOff}
+                      onChange={(e) => {
+                        const off = e.target.checked;
+                        updateDay(dayItem.day, (prev) => ({
+                          ...prev,
+                          isDayOff: off,
+                          periods: off ? [] : prev.periods.length > 0 ? prev.periods : [{ open: '10:00', close: '23:59' }],
+                        }));
+                      }}
+                    />
+                    <span className={dayItem.isDayOff ? 'text-[#B91C1C]' : 'text-[#5B5E63]'}>
+                      {dayItem.isDayOff ? 'يوم إجازة (مغلق)' : 'يوم عمل'}
+                    </span>
+                  </label>
+                </div>
+                {!dayItem.isDayOff && dayItem.periods.length < 6 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDay(dayItem.day, (prev) => ({
+                        ...prev,
+                        periods: [...prev.periods, { open: '18:00', close: '23:00' }],
+                      }))
+                    }
+                    className="h-8 px-3 rounded-lg border border-[#DBD8D0] text-xs font-bold hover:border-[#B85A14] hover:text-[#B85A14] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>إضافة فترة</span>
+                  </button>
+                )}
+              </div>
+
+              {!dayItem.isDayOff && (
+                <div className="space-y-2 sm:pr-24">
+                  {dayItem.periods.map((period, idx) => {
+                    const crossesMidnight = period.close < period.open;
+                    return (
+                      <div key={idx} className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-[#5B5E63] w-14">فترة {idx + 1}:</span>
+                        <label className="text-xs text-[#5B5E63]">من</label>
+                        <input
+                          type="time"
+                          value={period.open}
+                          onChange={(e) =>
+                            updateDay(dayItem.day, (prev) => ({
+                              ...prev,
+                              periods: prev.periods.map((p, i) => (i === idx ? { ...p, open: e.target.value } : p)),
+                            }))
+                          }
+                          className="h-9 rounded-lg border border-[#DBD8D0] px-2.5 text-xs tabular-nums"
+                        />
+                        <label className="text-xs text-[#5B5E63]">إلى</label>
+                        <input
+                          type="time"
+                          value={period.close}
+                          onChange={(e) =>
+                            updateDay(dayItem.day, (prev) => ({
+                              ...prev,
+                              periods: prev.periods.map((p, i) => (i === idx ? { ...p, close: e.target.value } : p)),
+                            }))
+                          }
+                          className="h-9 rounded-lg border border-[#DBD8D0] px-2.5 text-xs tabular-nums"
+                        />
+                        {crossesMidnight && (
+                          <span className="text-[11px] font-semibold text-[#0F766E] bg-[#EDF7F5] px-2 py-0.5 rounded-md">
+                            يمتد لبعد منتصف الليل
+                          </span>
+                        )}
+                        {dayItem.periods.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDay(dayItem.day, (prev) => ({
+                                ...prev,
+                                periods: prev.periods.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="p-1.5 rounded-lg border border-[#E4E2DC] text-[#B91C1C] cursor-pointer"
+                            aria-label="حذف الفترة"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className="h-11 px-6 rounded-xl bg-[#111315] hover:bg-[#B85A14] text-white text-sm font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'جارٍ الحفظ...' : 'حفظ معلومات المطعم وساعات العمل'}</span>
+          </button>
+        </div>
+      </section>
+    </form>
+  );
+}
+
+===== FILE: restaurant-platform/src/components/RestaurantWalletSection.tsx =====
+import {
+  AlertTriangle,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  CheckCircle2,
+  FileDown,
+  ShieldCheck,
+  Share2,
+  Wallet,
+} from 'lucide-react';
+import { useState } from 'react';
+import type {
+  Restaurant,
+  RestaurantWalletSummary,
+  WalletTopUpRequest,
+  WalletTransaction,
+} from '../../../shared-backend/types.ts';
+import { formatDateTime, formatEgp } from '../lib/format.ts';
+import { downloadReceiptPdf, shareReceiptViaWhatsApp } from '../lib/receiptPdf.ts';
+
+const TX_TYPE_LABELS: Record<WalletTransaction['type'], { label: string; cls: string }> = {
+  top_up: { label: 'شحن رصيد من الإدارة', cls: 'bg-[#EDF7F5] text-[#0F766E]' },
+  commission_deduction: { label: 'خصم عمولة طلب مقبول', cls: 'bg-[#FEF2F2] text-[#B91C1C]' },
+  adjustment: { label: 'تسوية إدارية', cls: 'bg-[#FFF7ED] text-[#B85A14]' },
+};
+
+const LOW_BALANCE_THRESHOLD = 50;
+
+export function RestaurantWalletSection({
+  restaurant,
+  summary,
+  transactions,
+  onToast,
+}: {
+  restaurant: Restaurant;
+  summary?: RestaurantWalletSummary;
+  transactions: WalletTransaction[];
+  topUpRequests?: WalletTopUpRequest[];
+  onUpdated?: () => Promise<void> | void;
+  onToast: (msg: string) => void;
+}) {
+  const [busyReceiptId, setBusyReceiptId] = useState<string | null>(null);
+
+  const balance = summary?.currentBalance ?? restaurant.walletBalance ?? 0;
+  const commissionRate = summary?.commissionRate ?? restaurant.commissionRate ?? 5;
+  const totalTopUps = summary?.totalTopUps ?? 0;
+  const totalCommissionsDeducted = summary?.totalCommissionsCharged ?? 0;
+  const blockedOrdersCount = summary?.blockedByBalanceOrdersCount ?? 0;
+
+  const latestRecharge = transactions.find((t) => t.type === 'top_up');
+  const recentActivity = transactions.slice(0, 5);
+
+  const toReceiptPayload = (tx: WalletTransaction) => ({
+    receiptNumber: tx.receiptNumber || tx.id,
+    restaurantName: tx.restaurantName || restaurant.name,
+    amount: Math.abs(tx.amount),
+    balanceBefore: tx.previousBalance,
+    balanceAfter: tx.newBalance,
+    createdAt: tx.createdAt,
+    paymentReference: tx.referenceNumber,
+    note: tx.note,
+    statusLabel: 'معتمد ومؤكد',
+    createdByName: tx.recordedBy || 'إدارة منصة مطاعم مصر',
+  });
+
+  const handleDownloadPdf = async (tx: WalletTransaction) => {
+    setBusyReceiptId(tx.id);
+    try {
+      await downloadReceiptPdf(toReceiptPayload(tx));
+      onToast(`تم تنزيل إيصال PDF رقم ${tx.receiptNumber || tx.id}.`);
+    } catch {
+      onToast('تعذر إنشاء ملف PDF للإيصال.');
+    } finally {
+      setBusyReceiptId(null);
+    }
+  };
+
+  const handleShareWhatsApp = async (tx: WalletTransaction) => {
+    setBusyReceiptId(tx.id);
+    try {
+      const mode = await shareReceiptViaWhatsApp(toReceiptPayload(tx));
+      onToast(
+        mode === 'shared_file'
+          ? 'تم فتح نافذة مشاركة الإيصال عبر واتساب.'
+          : 'تم تنزيل ملف PDF وفتح واتساب لمشاركة تفاصيل الإيصال.'
+      );
+    } catch {
+      onToast('تعذر مشاركة الإيصال عبر واتساب.');
+    } finally {
+      setBusyReceiptId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Read-Only Notice */}
+      <div className="rounded-2xl border border-[#DCE8E4] bg-[#F4FAF8] px-4 py-3 text-xs text-[#0F5E57] flex items-center gap-2.5">
+        <ShieldCheck className="w-4 h-4 shrink-0" />
+        <span>
+          <strong>محفظة للعرض فقط:</strong> يتم شحن رصيد محفظة المطعم حصريًا عن طريق إدارة منصة مطاعم مصر (Super Admin). أي عملية شحن جديدة تنعكس هنا فورًا مع إشعار وإيصال PDF معتمد.
+        </span>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-[#111315] text-white rounded-2xl p-5 space-y-1">
+          <div className="flex items-center justify-between text-xs text-white/70">
+            <span>رصيد المحفظة الحالي</span>
+            <Wallet className="w-4 h-4 text-[#F59E0B]" />
+          </div>
+          <div className="font-display font-extrabold text-2xl tabular-nums">
+            {formatEgp(balance)}
+          </div>
+          <div className="text-[11px] text-white/65">
+            نسبة العمولة: {commissionRate}٪ تُخصم عند قبول الطلب فقط
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5 space-y-1">
+          <div className="text-xs text-[#5B5E63] flex items-center gap-1.5">
+            <ArrowDownCircle className="w-4 h-4 text-[#B91C1C]" />
+            <span>إجمالي العمولات المخصومة</span>
+          </div>
+          <div className="font-display font-extrabold text-xl text-[#B91C1C] tabular-nums">
+            {formatEgp(totalCommissionsDeducted)}
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5 space-y-1">
+          <div className="text-xs text-[#5B5E63] flex items-center gap-1.5">
+            <ArrowUpCircle className="w-4 h-4 text-[#0F766E]" />
+            <span>إجمالي الشحنات المعتمدة</span>
+          </div>
+          <div className="font-display font-extrabold text-xl text-[#0F766E] tabular-nums">
+            {formatEgp(totalTopUps)}
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl border border-[#E4E2DC] p-5 space-y-1">
+          <div className="text-xs text-[#5B5E63] flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-[#B85A14]" />
+            <span>طلبات معلّقة لنقص الرصيد</span>
+          </div>
+          <div
+            className={`font-display font-extrabold text-xl tabular-nums ${
+              blockedOrdersCount > 0 ? 'text-[#B91C1C]' : 'text-[#111315]'
+            }`}
+          >
+            {blockedOrdersCount} طلب
+          </div>
+        </div>
+      </div>
+
+      {/* Insufficient / Low Balance Alerts */}
+      {(blockedOrdersCount > 0 || balance <= 0) && (
+        <div className="rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3.5 text-sm text-[#B91C1C] flex items-start gap-2.5">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-bold">
+              {blockedOrdersCount > 0
+                ? `لا يمكن قبول ${blockedOrdersCount} طلب حاليًا بسبب عدم كفاية رصيد المحفظة`
+                : 'تنبيه: رصيد محفظتك الحالي صفر'}
+            </div>
+            <p className="text-xs leading-relaxed">
+              سيستمر العملاء في إرسال الطلبات بشكل طبيعي، لكن زر <strong>قبول الطلب</strong> يبقى موقوفًا حتى تقوم الإدارة الرئيسية بشحن المحفظة. يمكنك الاستمرار في رفض الطلبات عند الحاجة (بعمولة صفر).
+            </p>
+          </div>
+        </div>
+      )}
+
+      {balance > 0 && balance < LOW_BALANCE_THRESHOLD && blockedOrdersCount === 0 && (
+        <div className="rounded-2xl border border-[#FED7AA] bg-[#FFF7ED] px-4 py-3 text-sm text-[#B85A14] flex items-start gap-2.5">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div>
+            <strong>تنبيه انخفاض الرصيد:</strong> رصيد محفظتك أقل من {formatEgp(LOW_BALANCE_THRESHOLD)}. يُنصح بالتواصل مع الإدارة الرئيسية لشحن الرصيد تجنبًا لإيقاف قبول الطلبات الجديدة.
+          </div>
+        </div>
+      )}
+
+      {/* Latest Admin Recharge Notification */}
+      {latestRecharge && (
+        <div className="rounded-2xl border border-[#A7F3D0] bg-[#ECFDF5] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-[#0F766E] shrink-0 mt-0.5" />
+            <div className="text-xs space-y-0.5">
+              <div className="font-bold text-[#0F5E57]">
+                آخر عملية شحن رصيد من الإدارة: +{formatEgp(latestRecharge.amount)}
+              </div>
+              <div className="text-[#0F766E] tabular-nums">
+                {formatDateTime(latestRecharge.createdAt)} · رقم الإيصال:{' '}
+                <span className="font-mono font-bold">{latestRecharge.receiptNumber || latestRecharge.id}</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={busyReceiptId === latestRecharge.id}
+              onClick={() => handleDownloadPdf(latestRecharge)}
+              className="px-3 py-1.5 rounded-lg bg-[#0F766E] text-white text-xs font-bold inline-flex items-center gap-1 hover:bg-[#0B5E58] cursor-pointer disabled:opacity-50"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>إيصال PDF</span>
+            </button>
+            <button
+              type="button"
+              disabled={busyReceiptId === latestRecharge.id}
+              onClick={() => handleShareWhatsApp(latestRecharge)}
+              className="px-3 py-1.5 rounded-lg border border-[#0F766E] text-[#0F766E] bg-white text-xs font-bold inline-flex items-center gap-1 hover:bg-[#EDF7F5] cursor-pointer disabled:opacity-50"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>مشاركة</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Recent Wallet Activity */}
+      <div className="bg-white rounded-2xl border border-[#E4E2DC] overflow-hidden">
+        <div className="p-4 border-b border-[#E4E2DC]">
+          <h2 className="font-display font-bold text-base text-[#111315]">
+            أحدث حركات المحفظة
+          </h2>
+        </div>
+        {recentActivity.length === 0 ? (
+          <div className="p-6 text-center text-xs text-[#5B5E63]">
+            لا توجد حركات حديثة على المحفظة بعد.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F0EFEA]">
+            {recentActivity.map((tx) => {
+              const meta = TX_TYPE_LABELS[tx.type] || { label: tx.type, cls: 'bg-[#F3F4F6] text-[#111315]' };
+              const pos = tx.amount > 0;
+              return (
+                <div key={tx.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`px-2 py-0.5 rounded-md font-bold whitespace-nowrap ${meta.cls}`}>
+                        {meta.label}
+                      </span>
+                      <span className="font-semibold text-[#111315] truncate">{tx.note}</span>
+                    </div>
+                    <div className="text-[11px] text-[#5B5E63] tabular-nums">
+                      {formatDateTime(tx.createdAt)}
+                      {tx.receiptNumber ? ` · ${tx.receiptNumber}` : tx.orderNumber ? ` · طلب ${tx.orderNumber}` : ''}
+                    </div>
+                  </div>
+                  <div className={`font-extrabold tabular-nums whitespace-nowrap ${pos ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
+                    {pos ? '+' : ''}
+                    {formatEgp(tx.amount)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Full Wallet Transactions History */}
+      <div className="bg-white rounded-2xl border border-[#E4E2DC] overflow-hidden">
+        <div className="p-4 border-b border-[#E4E2DC] flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display font-bold text-base text-[#111315]">
+            سجل جميع حركات المحفظة والعمولات ({transactions.length})
+          </h2>
+          <span className="text-[11px] text-[#5B5E63]">
+            الطلبات المرفوضة أو الملغاة لا يُخصم عنها أي عمولة (صفر)
+          </span>
+        </div>
+        {transactions.length === 0 ? (
+          <div className="p-8 text-center text-xs text-[#5B5E63]">
+            لا توجد حركات مسجلة على المحفظة حتى الآن.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-right">
+              <thead className="bg-[#FAFAF8] text-[#5B5E63] border-b border-[#E4E2DC]">
+                <tr>
+                  <th className="p-3">التاريخ</th>
+                  <th className="p-3">نوع الحركة</th>
+                  <th className="p-3">الطلب / الإيصال / المرجع</th>
+                  <th className="p-3">المبلغ</th>
+                  <th className="p-3">الرصيد قبل</th>
+                  <th className="p-3">الرصيد بعد</th>
+                  <th className="p-3">البيان</th>
+                  <th className="p-3">إيصال PDF</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0EFEA]">
+                {transactions.map((tx) => {
+                  const meta = TX_TYPE_LABELS[tx.type] || { label: tx.type, cls: 'bg-[#F3F4F6] text-[#111315]' };
+                  const isPositive = tx.amount > 0;
+                  return (
+                    <tr key={tx.id}>
+                      <td className="p-3 whitespace-nowrap tabular-nums">{formatDateTime(tx.createdAt)}</td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded-md font-bold whitespace-nowrap ${meta.cls}`}>
+                          {meta.label}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono text-[11px] whitespace-nowrap">
+                        <div>{tx.receiptNumber || tx.orderNumber || '—'}</div>
+                        {tx.referenceNumber && tx.referenceNumber !== tx.receiptNumber && (
+                          <div className="text-[#5B5E63]">{tx.referenceNumber}</div>
+                        )}
+                      </td>
+                      <td className={`p-3 font-bold tabular-nums whitespace-nowrap ${isPositive ? 'text-[#0F766E]' : 'text-[#B91C1C]'}`}>
+                        {isPositive ? '+' : ''}
+                        {formatEgp(tx.amount)}
+                      </td>
+                      <td className="p-3 tabular-nums whitespace-nowrap text-[#5B5E63]">
+                        {formatEgp(tx.previousBalance)}
+                      </td>
+                      <td className="p-3 tabular-nums font-bold whitespace-nowrap">
+                        {formatEgp(tx.newBalance)}
+                      </td>
+                      <td className="p-3 text-[#5B5E63]">{tx.note}</td>
+                      <td className="p-3 whitespace-nowrap">
+                        {tx.type === 'top_up' ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={busyReceiptId === tx.id}
+                              onClick={() => handleDownloadPdf(tx)}
+                              className="px-2 py-1 rounded-lg border border-[#DBD8D0] hover:bg-[#111315] hover:text-white inline-flex items-center gap-1 font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              <FileDown className="w-3.5 h-3.5" />
+                              <span>PDF</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyReceiptId === tx.id}
+                              onClick={() => handleShareWhatsApp(tx)}
+                              className="px-2 py-1 rounded-lg bg-[#EDF7F5] text-[#0F766E] hover:bg-[#0F766E] hover:text-white inline-flex items-center gap-1 font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              <span>واتساب</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[#8C8F94]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

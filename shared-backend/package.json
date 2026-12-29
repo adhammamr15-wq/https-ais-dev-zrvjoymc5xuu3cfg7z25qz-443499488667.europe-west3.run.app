@@ -1,0 +1,10 @@
+{
+  "name": "mat3am-masr-shared-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Centralized backend API, WebSocket real-time hub, persistent storage, uploads, and payment provider abstraction for all three independent MAT3AM MASR platforms.",
+  "scripts": {
+    "start": "tsx ../server.ts"
+  }
+}

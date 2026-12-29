@@ -1,0 +1,1603 @@
+{
+  "users": [
+    {
+      "id": "usr_ee1401062c",
+      "name": "عميل اختبار متكامل",
+      "email": "test_cust_1797979563443@mat3ammasr.local",
+      "phone": "01012345000",
+      "role": "customer",
+      "passwordHash": "c694435314e599451b7a4c2d24402fe9043e5c770aa4a07e83570fbb1946d44556fc7d49196d0983c8506440cc034549444922a5330492ecd974806aab05c43b",
+      "passwordSalt": "e837f61bca2fb0c49375ebbda9e8b0ae",
+      "loyaltyPoints": 120,
+      "membershipTier": "برونزي",
+      "favoriteRestaurantIds": [
+        "rest_nil_grill"
+      ],
+      "addresses": [
+        {
+          "id": "addr_8658df6422",
+          "label": "المنزل",
+          "city": "القاهرة",
+          "area": "المعادي",
+          "street": "شارع ٩",
+          "building": "١٤",
+          "apartment": "٣",
+          "isDefault": true
+        }
+      ],
+      "isRestricted": false,
+      "createdAt": "2026-12-22T22:46:03.526Z"
+    },
+    {
+      "id": "usr_74e2c124d9",
+      "name": "عميل اختبار متكامل",
+      "email": "test_cust_1797980774223@mat3ammasr.local",
+      "phone": "01012345000",
+      "role": "customer",
+      "passwordHash": "5005c8e51fc87fcb97ea607c56fa01bcc64ecc1083a7eb57504a5399f494961c36ad68c52405e6a2436f426618edc7b07d967690e0ab472aad12eb80142145a5",
+      "passwordSalt": "076fe62d1063d9f37a5bed7785ae2339",
+      "loyaltyPoints": 120,
+      "membershipTier": "برونزي",
+      "favoriteRestaurantIds": [
+        "rest_nil_grill"
+      ],
+      "addresses": [
+        {
+          "id": "addr_4a06641340",
+          "label": "المنزل",
+          "city": "القاهرة",
+          "area": "المعادي",
+          "street": "شارع ٩",
+          "building": "١٤",
+          "apartment": "٣",
+          "isDefault": true
+        }
+      ],
+      "isRestricted": false,
+      "createdAt": "2026-12-22T23:06:14.309Z"
+    }
+  ],
+  "restaurants": [
+    {
+      "id": "rest_nil_grill",
+      "name": "حرافيش النيل للمشويات",
+      "slug": "harafeesh-nile-grill",
+      "category": "مشويات مصرية",
+      "cuisineTags": [
+        "كفتة فحم",
+        "كباب",
+        "طواجن",
+        "مشويات"
+      ],
+      "description": "مشويات مصرية على الفحم الطبيعي بتتبيلة عائلية أصلية منذ عام ١٩٩٨، لحوم بلدي طازجة يوميًا وتوصيل مباشر عبر مناديب المطعم.",
+      "logoUrl": "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+      "coverUrl": "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+      "galleryUrls": [
+        "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+        "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+        "/src/assets/images/dish_shawarma_artisan_1797979192949.jpg"
+      ],
+      "rating": 4.9,
+      "reviewCount": 1482,
+      "priceTier": "متوسط",
+      "openingHours": "١٢:٠٠ ظهرًا — ٢:٠٠ صباحًا",
+      "prepMinutes": 35,
+      "minOrder": 120,
+      "deliveryFee": 35,
+      "status": "active",
+      "isFeatured": true,
+      "isPopular": true,
+      "isNew": false,
+      "commissionRate": 12,
+      "documentsStatus": "مكتملة",
+      "createdAt": "2026-11-22T22:46:01.019Z",
+      "branches": [
+        {
+          "id": "br_ng_maadi",
+          "restaurantId": "rest_nil_grill",
+          "name": "فرع المعادي — شارع ٩",
+          "city": "القاهرة",
+          "area": "المعادي",
+          "address": "شارع ٩، بجوار مترو المعادي، مبنى ٢٤",
+          "phone": "01001234561",
+          "openingHours": "١٢:٠٠ ظهرًا — ٢:٠٠ صباحًا",
+          "isOpen": true,
+          "deliveryFee": 35,
+          "minOrder": 120,
+          "prepMinutes": 35,
+          "deliveryAreas": [
+            "المعادي",
+            "دجلة",
+            "زهراء المعادي",
+            "دار السلام"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        },
+        {
+          "id": "br_ng_tagamoa",
+          "restaurantId": "rest_nil_grill",
+          "name": "فرع التجمع الخامس",
+          "city": "القاهرة الجديدة",
+          "area": "التجمع الخامس",
+          "address": "شارع التسعين الشمالي، مجمع النيل التجاري",
+          "phone": "01001234562",
+          "openingHours": "١:٠٠ ظهرًا — ٢:٣٠ صباحًا",
+          "isOpen": true,
+          "deliveryFee": 40,
+          "minOrder": 150,
+          "prepMinutes": 40,
+          "deliveryAreas": [
+            "التجمع الخامس",
+            "التجمع الأول",
+            "مدينتي",
+            "الرحاب"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        }
+      ],
+      "accessCode": "MM-SZGG-3FHD",
+      "accessCodeIssuedAt": "2026-12-22T23:06:10.356Z",
+      "accessCodeUsed": false
+    },
+    {
+      "id": "rest_koshary_zamalek",
+      "name": "أصول الكشري — الزمالك",
+      "slug": "osool-koshary-zamalek",
+      "category": "كشري وأكلات شعبية",
+      "cuisineTags": [
+        "كشري",
+        "طواجن مكرونة",
+        "صلصة حارة"
+      ],
+      "description": "كشري مصري فاخر بخلطة الأرز والعدس البلدي، بصل مقرمش ذهبي، ودقة الثوم والخل الطبيعية مع صلصة طماطم مطبوخة ببطء.",
+      "logoUrl": "/src/assets/images/dish_koshary_signature_1797979190978.jpg",
+      "coverUrl": "/src/assets/images/dish_koshary_signature_1797979190978.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_koshary_signature_1797979190978.jpg",
+        "/src/assets/images/hero_cairo_feast_1797979191580.jpg"
+      ],
+      "rating": 4.8,
+      "reviewCount": 2340,
+      "priceTier": "اقتصادي",
+      "openingHours": "١٠:٠٠ صباحًا — ١:٠٠ صباحًا",
+      "prepMinutes": 20,
+      "minOrder": 60,
+      "deliveryFee": 20,
+      "status": "active",
+      "isFeatured": true,
+      "isPopular": true,
+      "isNew": false,
+      "commissionRate": 10,
+      "documentsStatus": "مكتملة",
+      "createdAt": "2026-11-02T22:46:01.019Z",
+      "branches": [
+        {
+          "id": "br_kz_zamalek",
+          "restaurantId": "rest_koshary_zamalek",
+          "name": "فرع الزمالك الرئيسي",
+          "city": "القاهرة",
+          "area": "الزمالك",
+          "address": "شارع ٢٦ يوليو، أمام نادي الزمالك",
+          "phone": "01009988111",
+          "openingHours": "١٠:٠٠ صباحًا — ١:٠٠ صباحًا",
+          "isOpen": true,
+          "deliveryFee": 20,
+          "minOrder": 60,
+          "prepMinutes": 20,
+          "deliveryAreas": [
+            "الزمالك",
+            "المهندسين",
+            "الدقي",
+            "وسط البلد"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        }
+      ],
+      "accessCode": "MM-26BJ-MKJM",
+      "accessCodeIssuedAt": "2026-12-22T23:06:10.356Z",
+      "accessCodeUsed": false
+    },
+    {
+      "id": "rest_shawarma_heliopolis",
+      "name": "صاج مصر الجديدة",
+      "slug": "saj-heliopolis",
+      "category": "شاورما وسندوتشات",
+      "cuisineTags": [
+        "شاورما فراخ",
+        "شاورما لحم",
+        "فتة",
+        "تومية"
+      ],
+      "description": "شاورما مشوية على السيخ بتوابل شرقية أصلية، خبز صاج محمص طازج مع تومية كريمية ومخلل لفت مقرمش.",
+      "logoUrl": "/src/assets/images/dish_shawarma_artisan_1797979192949.jpg",
+      "coverUrl": "/src/assets/images/dish_shawarma_artisan_1797979192949.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_shawarma_artisan_1797979192949.jpg",
+        "/src/assets/images/dish_mixed_grill_1797979192110.jpg"
+      ],
+      "rating": 4.7,
+      "reviewCount": 964,
+      "priceTier": "متوسط",
+      "openingHours": "١١:٠٠ صباحًا — ٣:٠٠ صباحًا",
+      "prepMinutes": 25,
+      "minOrder": 90,
+      "deliveryFee": 25,
+      "status": "active",
+      "isFeatured": true,
+      "isPopular": true,
+      "isNew": true,
+      "commissionRate": 14,
+      "documentsStatus": "مكتملة",
+      "createdAt": "2026-12-12T22:46:01.019Z",
+      "branches": [
+        {
+          "id": "br_sh_korba",
+          "restaurantId": "rest_shawarma_heliopolis",
+          "name": "فرع الكوربة",
+          "city": "القاهرة",
+          "area": "مصر الجديدة",
+          "address": "شارع بغداد، الكوربة",
+          "phone": "01007766554",
+          "openingHours": "١١:٠٠ صباحًا — ٣:٠٠ صباحًا",
+          "isOpen": true,
+          "deliveryFee": 25,
+          "minOrder": 90,
+          "prepMinutes": 25,
+          "deliveryAreas": [
+            "مصر الجديدة",
+            "مدينة نصر",
+            "النزهة",
+            "شيراتون"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        }
+      ],
+      "accessCode": "MM-E8CQ-VAL4",
+      "accessCodeIssuedAt": "2026-12-22T23:06:10.356Z",
+      "accessCodeUsed": false
+    },
+    {
+      "id": "rest_bahary_alex",
+      "name": "مرسى بحري للمأكولات البحرية",
+      "slug": "marsa-bahary-seafood",
+      "category": "مأكولات بحرية",
+      "cuisineTags": [
+        "سمك مشوي",
+        "جمبري",
+        "أرز صيادية",
+        "طواجن"
+      ],
+      "description": "صيد يومي طازج من البحر المتوسط على الطريقة الإسكندرانية، سمك قاروص مشوي على الجريل وجمبري متبل بالثوم والأعشاب.",
+      "logoUrl": "/src/assets/images/dish_seafood_alexandria_1797979193155.jpg",
+      "coverUrl": "/src/assets/images/dish_seafood_alexandria_1797979193155.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_seafood_alexandria_1797979193155.jpg",
+        "/src/assets/images/hero_cairo_feast_1797979191580.jpg"
+      ],
+      "rating": 4.9,
+      "reviewCount": 615,
+      "priceTier": "فاخر",
+      "openingHours": "١٢:٣٠ ظهرًا — ١٢:٠٠ منتصف الليل",
+      "prepMinutes": 45,
+      "minOrder": 200,
+      "deliveryFee": 45,
+      "status": "active",
+      "isFeatured": true,
+      "isPopular": false,
+      "isNew": true,
+      "commissionRate": 13,
+      "documentsStatus": "مكتملة",
+      "createdAt": "2026-12-15T10:46:01.019Z",
+      "branches": [
+        {
+          "id": "br_ba_gleem",
+          "restaurantId": "rest_bahary_alex",
+          "name": "فرع جليم — الكورنيش",
+          "city": "الإسكندرية",
+          "area": "جليم",
+          "address": "طريق الجيش، بجوار شاطئ جليم",
+          "phone": "01203344551",
+          "openingHours": "١٢:٣٠ ظهرًا — ١٢:٠٠ منتصف الليل",
+          "isOpen": true,
+          "deliveryFee": 45,
+          "minOrder": 200,
+          "prepMinutes": 45,
+          "deliveryAreas": [
+            "جليم",
+            "سموحة",
+            "سيدي جابر",
+            "رشدي",
+            "ستانلي"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        }
+      ],
+      "accessCode": "MM-GZVU-E53K",
+      "accessCodeIssuedAt": "2026-12-22T23:06:10.356Z",
+      "accessCodeUsed": false
+    },
+    {
+      "id": "rest_kunafa_diwan",
+      "name": "ديوان الكنافة الشرقية",
+      "slug": "diwan-kunafa",
+      "category": "حلويات شرقية",
+      "cuisineTags": [
+        "كنافة نابلسية",
+        "بقلاوة",
+        "أم علي",
+        "فستق"
+      ],
+      "description": "كنافة طازجة ساخنة بالسمن البلدي والجبنة العكاوي الذائبة وفستق حلبي محمص مع شربات زهر البرتقال المتوازن.",
+      "logoUrl": "/src/assets/images/dish_kunafa_pistachio_1797979192879.jpg",
+      "coverUrl": "/src/assets/images/dish_kunafa_pistachio_1797979192879.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_kunafa_pistachio_1797979192879.jpg"
+      ],
+      "rating": 4.8,
+      "reviewCount": 830,
+      "priceTier": "متوسط",
+      "openingHours": "١:٠٠ ظهرًا — ٢:٠٠ صباحًا",
+      "prepMinutes": 25,
+      "minOrder": 100,
+      "deliveryFee": 30,
+      "status": "active",
+      "isFeatured": false,
+      "isPopular": true,
+      "isNew": false,
+      "commissionRate": 15,
+      "documentsStatus": "مكتملة",
+      "createdAt": "2026-12-01T06:46:01.019Z",
+      "branches": [
+        {
+          "id": "br_kd_dokki",
+          "restaurantId": "rest_kunafa_diwan",
+          "name": "فرع الدقي",
+          "city": "الجيزة",
+          "area": "الدقي",
+          "address": "شارع مصدق، برج الديوان",
+          "phone": "01112233448",
+          "openingHours": "١:٠٠ ظهرًا — ٢:٠٠ صباحًا",
+          "isOpen": true,
+          "deliveryFee": 30,
+          "minOrder": 100,
+          "prepMinutes": 25,
+          "deliveryAreas": [
+            "الدقي",
+            "المهندسين",
+            "العجوزة",
+            "الزمالك"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        }
+      ],
+      "accessCode": "MM-V666-8RY2",
+      "accessCodeIssuedAt": "2026-12-22T23:06:10.356Z",
+      "accessCodeUsed": false
+    },
+    {
+      "id": "rest_pending_beirut",
+      "name": "طواجن المحروسة",
+      "slug": "twagen-elmahrousa",
+      "category": "طواجن وأكلات بيتي",
+      "cuisineTags": [
+        "طاجن عكاوي",
+        "ملوخية",
+        "حمام محشي"
+      ],
+      "description": "مطبخ مصري بيتي متخصص في طواجن الفخار المطهوة ببطء في الفرن البلدي. بانتظار اعتماد إدارة المنصة.",
+      "logoUrl": "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+      "coverUrl": "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+      "galleryUrls": [
+        "/src/assets/images/hero_cairo_feast_1797979191580.jpg"
+      ],
+      "rating": 4.6,
+      "reviewCount": 42,
+      "priceTier": "متوسط",
+      "openingHours": "١٢:٠٠ ظهرًا — ١١:٠٠ مساءً",
+      "prepMinutes": 40,
+      "minOrder": 130,
+      "deliveryFee": 30,
+      "status": "pending",
+      "isFeatured": false,
+      "isPopular": false,
+      "isNew": true,
+      "commissionRate": 12,
+      "documentsStatus": "قيد المراجعة",
+      "createdAt": "2026-12-22T04:46:01.019Z",
+      "branches": [
+        {
+          "id": "br_tm_nasr",
+          "restaurantId": "rest_pending_beirut",
+          "name": "فرع مدينة نصر",
+          "city": "القاهرة",
+          "area": "مدينة نصر",
+          "address": "شارع عباس العقاد، تقاطع الطيران",
+          "phone": "01095544332",
+          "openingHours": "١٢:٠٠ ظهرًا — ١١:٠٠ مساءً",
+          "isOpen": true,
+          "deliveryFee": 30,
+          "minOrder": 130,
+          "prepMinutes": 40,
+          "deliveryAreas": [
+            "مدينة نصر",
+            "مصر الجديدة"
+          ],
+          "supportsPickup": true,
+          "supportsDelivery": true
+        }
+      ],
+      "accessCode": "MM-E6Y3-V7ZC",
+      "accessCodeIssuedAt": "2026-12-22T23:06:10.356Z",
+      "accessCodeUsed": false
+    }
+  ],
+  "menuItems": [
+    {
+      "id": "item_mixed_grill",
+      "restaurantId": "rest_nil_grill",
+      "category": "أطباق المشويات",
+      "name": "صينية مشويات مشكلة على الفحم",
+      "description": "ريش ضاني، كفتة بلدي، وشيش طاووق مشوي على الفحم مع طماطم وبصل مشوي، خبز طازج، طحينة، وبابا غنوج.",
+      "basePrice": 360,
+      "imageUrl": "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+        "/src/assets/images/hero_cairo_feast_1797979191580.jpg"
+      ],
+      "isAvailable": true,
+      "isFeatured": true,
+      "stockCount": 26,
+      "lowStockThreshold": 5,
+      "prepMinutes": 35,
+      "calories": 920,
+      "customizationGroups": [
+        {
+          "id": "grp_size_grill",
+          "name": "اختر الحجم",
+          "type": "single",
+          "required": true,
+          "minSelect": 1,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_single",
+              "name": "وجبة فردية (٣٥٠ جم)",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_double",
+              "name": "وجبة مزدوجة (٧٠٠ جم)",
+              "priceDelta": 260,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_family",
+              "name": "صينية عائلية (١٫٢ كجم)",
+              "priceDelta": 520,
+              "isAvailable": true
+            }
+          ]
+        },
+        {
+          "id": "grp_addons_grill",
+          "name": "إضافات اختيارية",
+          "type": "multiple",
+          "required": false,
+          "minSelect": 0,
+          "maxSelect": 4,
+          "options": [
+            {
+              "id": "opt_rice",
+              "name": "أرز بسمتي بالخلطة",
+              "priceDelta": 45,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_tahini",
+              "name": "سلطة طحينة إضافية",
+              "priceDelta": 25,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_baba",
+              "name": "بابا غنوج بالرمان",
+              "priceDelta": 35,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_bread",
+              "name": "خبز بلدي ساخن (٣ أرغفة)",
+              "priceDelta": 15,
+              "isAvailable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_kofta_feast",
+      "restaurantId": "rest_nil_grill",
+      "category": "أطباق المشويات",
+      "name": "كفتة حاتي بلدي مع شيش طاووق",
+      "description": "أسياخ كفتة لحم بلدي متبلة ببصل مشوي وشيش طاووق طري تقدم مع مخللات وخبز ساخن.",
+      "basePrice": 245,
+      "imageUrl": "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+      "galleryUrls": [
+        "/src/assets/images/hero_cairo_feast_1797979191580.jpg"
+      ],
+      "isAvailable": true,
+      "isFeatured": true,
+      "stockCount": 19,
+      "lowStockThreshold": 5,
+      "prepMinutes": 25,
+      "calories": 740,
+      "customizationGroups": [
+        {
+          "id": "grp_spice",
+          "name": "درجة التتبيلة",
+          "type": "single",
+          "required": true,
+          "minSelect": 1,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_mild",
+              "name": "عادي",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_spicy",
+              "name": "حار",
+              "priceDelta": 0,
+              "isAvailable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_koshary_royal",
+      "restaurantId": "rest_koshary_zamalek",
+      "category": "أطباق الكشري",
+      "name": "كشري أصول الملكي",
+      "description": "طبقات متوازنة من الأرز والعدس البني والمكرونة والحمص مع صلصة طماطم غنية وبصل مقرمش ودقة ثوم.",
+      "basePrice": 65,
+      "imageUrl": "/src/assets/images/dish_koshary_signature_1797979190978.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_koshary_signature_1797979190978.jpg"
+      ],
+      "isAvailable": true,
+      "isFeatured": true,
+      "stockCount": 95,
+      "lowStockThreshold": 15,
+      "prepMinutes": 12,
+      "calories": 580,
+      "customizationGroups": [
+        {
+          "id": "grp_kosh_size",
+          "name": "حجم الطبق",
+          "type": "single",
+          "required": true,
+          "minSelect": 1,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_m",
+              "name": "وسط",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_l",
+              "name": "كبير",
+              "priceDelta": 20,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_xl",
+              "name": "سوبر عائلي",
+              "priceDelta": 55,
+              "isAvailable": true
+            }
+          ]
+        },
+        {
+          "id": "grp_kosh_extras",
+          "name": "إضافات مقرمشة",
+          "type": "multiple",
+          "required": false,
+          "minSelect": 0,
+          "maxSelect": 3,
+          "options": [
+            {
+              "id": "opt_onion",
+              "name": "بصل مقرمش زيادة",
+              "priceDelta": 15,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_hummus",
+              "name": "حمص إضافي",
+              "priceDelta": 12,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_shatta",
+              "name": "شطة زيت حارة",
+              "priceDelta": 10,
+              "isAvailable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_shawarma_duo",
+      "restaurantId": "rest_shawarma_heliopolis",
+      "category": "السندوتشات واللفائف",
+      "name": "ثنائي شاورما فراخ ولحم صاج",
+      "description": "سندوتش شاورما لحم بلدي وسندوتش شاورما فراخ في خبز صاج محمص مع بطاطس ومخلل لفت وتومية.",
+      "basePrice": 165,
+      "imageUrl": "/src/assets/images/dish_shawarma_artisan_1797979192949.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_shawarma_artisan_1797979192949.jpg"
+      ],
+      "isAvailable": true,
+      "isFeatured": true,
+      "stockCount": 42,
+      "lowStockThreshold": 8,
+      "prepMinutes": 18,
+      "calories": 690,
+      "customizationGroups": [
+        {
+          "id": "grp_shaw_type",
+          "name": "اختر النوع",
+          "type": "single",
+          "required": true,
+          "minSelect": 1,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_mix",
+              "name": "مشكل (لحم + فراخ)",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_chk",
+              "name": "فراخ فقط",
+              "priceDelta": -15,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_beef",
+              "name": "لحم فقط",
+              "priceDelta": 20,
+              "isAvailable": true
+            }
+          ]
+        },
+        {
+          "id": "grp_shaw_add",
+          "name": "إضافات",
+          "type": "multiple",
+          "required": false,
+          "minSelect": 0,
+          "maxSelect": 3,
+          "options": [
+            {
+              "id": "opt_toum",
+              "name": "تومية إضافية",
+              "priceDelta": 18,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_fries",
+              "name": "بطاطس بالجبنة",
+              "priceDelta": 35,
+              "isAvailable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_seabass_platter",
+      "restaurantId": "rest_bahary_alex",
+      "category": "المشويات البحرية",
+      "name": "طبق قاروص وجمبري بحري مشوي",
+      "description": "سمك قاروص متوسطي مشوي على الجريل مع جمبري متبل، ليمون مشوي، أرز صيادية بالبصل المكرمل، وطحينة.",
+      "basePrice": 440,
+      "imageUrl": "/src/assets/images/dish_seafood_alexandria_1797979193155.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_seafood_alexandria_1797979193155.jpg"
+      ],
+      "isAvailable": true,
+      "isFeatured": true,
+      "stockCount": 14,
+      "lowStockThreshold": 4,
+      "prepMinutes": 40,
+      "calories": 760,
+      "customizationGroups": [
+        {
+          "id": "grp_fish_style",
+          "name": "طريقة التحضير",
+          "type": "single",
+          "required": true,
+          "minSelect": 1,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_oil_lemon",
+              "name": "زيت وليمون إسكندراني",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_radda",
+              "name": "مشوي بالردة",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_singary",
+              "name": "سنجاري بالخضار",
+              "priceDelta": 30,
+              "isAvailable": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "item_kunafa_skillet",
+      "restaurantId": "rest_kunafa_diwan",
+      "category": "الكنافة الساخنة",
+      "name": "كنافة فستق بالجبنة الذائبة",
+      "description": "صينية كنافة ذهبية مقرمشة محشوة بالجبنة العكاوي الطازجة ومزينة بالفستق الحلبي وشربات زهر البرتقال.",
+      "basePrice": 145,
+      "imageUrl": "/src/assets/images/dish_kunafa_pistachio_1797979192879.jpg",
+      "galleryUrls": [
+        "/src/assets/images/dish_kunafa_pistachio_1797979192879.jpg"
+      ],
+      "isAvailable": true,
+      "isFeatured": true,
+      "stockCount": 3,
+      "lowStockThreshold": 5,
+      "prepMinutes": 20,
+      "calories": 640,
+      "customizationGroups": [
+        {
+          "id": "grp_kun_size",
+          "name": "المقاس",
+          "type": "single",
+          "required": true,
+          "minSelect": 1,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_k_s",
+              "name": "فردي",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_k_l",
+              "name": "صينية وسط (٤ أفراد)",
+              "priceDelta": 175,
+              "isAvailable": true
+            }
+          ]
+        },
+        {
+          "id": "grp_syrup",
+          "name": "مقدار الشربات",
+          "type": "single",
+          "required": false,
+          "minSelect": 0,
+          "maxSelect": 1,
+          "options": [
+            {
+              "id": "opt_s_med",
+              "name": "متوازن",
+              "priceDelta": 0,
+              "isAvailable": true
+            },
+            {
+              "id": "opt_s_sep",
+              "name": "الشربات جانبيًا",
+              "priceDelta": 0,
+              "isAvailable": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_132cd477de",
+      "orderNumber": "MM-1006",
+      "customerId": "usr_74e2c124d9",
+      "customerName": "أحمد محمد عبد الله",
+      "customerPhone": "01122334455",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "branchId": "br_ng_maadi",
+      "branchName": "فرع المعادي — شارع ٩",
+      "fulfillmentType": "restaurant_delivery",
+      "address": {
+        "id": "addr_4a06641340",
+        "label": "المنزل",
+        "city": "القاهرة",
+        "area": "المعادي",
+        "street": "شارع ٩",
+        "building": "١٤",
+        "apartment": "٣",
+        "isDefault": true
+      },
+      "items": [
+        {
+          "id": "oi_b920bb33a3",
+          "menuItemId": "item_mixed_grill",
+          "name": "صينية مشويات مشكلة على الفحم",
+          "imageUrl": "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+          "basePrice": 360,
+          "quantity": 1,
+          "selectedOptions": [
+            {
+              "groupId": "grp_size_grill",
+              "groupName": "اختر الحجم",
+              "optionId": "opt_single",
+              "optionName": "وجبة فردية (٣٥٠ جم)",
+              "priceDelta": 0
+            },
+            {
+              "groupId": "grp_addons_grill",
+              "groupName": "إضافات اختيارية",
+              "optionId": "opt_rice",
+              "optionName": "أرز بسمتي بالخلطة",
+              "priceDelta": 45
+            }
+          ],
+          "unitPrice": 405,
+          "lineTotal": 405
+        }
+      ],
+      "orderNotes": "بدون بصل، الاتصال عند الوصول",
+      "paymentMethod": "cash_on_delivery",
+      "paymentStatus": "pending_cod",
+      "couponCode": "MASR15",
+      "subtotal": 405,
+      "discountAmount": 60.75,
+      "deliveryFee": 35,
+      "serviceFee": 10,
+      "total": 389.25,
+      "commissionRate": 12,
+      "commissionAmount": 41.31,
+      "restaurantNetAmount": 337.94,
+      "loyaltyPointsEarned": 38,
+      "status": "awaiting_confirmation",
+      "estimatedPrepMinutes": 35,
+      "timeline": [
+        {
+          "status": "received",
+          "label": "تم استلام الطلب",
+          "at": "2026-12-22T23:06:14.355Z",
+          "actorRole": "customer",
+          "actorName": "عميل اختبار متكامل"
+        },
+        {
+          "status": "awaiting_confirmation",
+          "label": "في انتظار تأكيد المطعم",
+          "at": "2026-12-22T23:06:14.355Z",
+          "actorRole": "system",
+          "actorName": "المنظومة"
+        }
+      ],
+      "createdAt": "2026-12-22T23:06:14.355Z",
+      "updatedAt": "2026-12-22T23:06:14.355Z"
+    },
+    {
+      "id": "ord_692ea873c4",
+      "orderNumber": "MM-1005",
+      "customerId": "usr_ee1401062c",
+      "customerName": "عميل اختبار متكامل",
+      "customerPhone": "01012345000",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "branchId": "br_ng_maadi",
+      "branchName": "فرع المعادي — شارع ٩",
+      "fulfillmentType": "restaurant_delivery",
+      "address": {
+        "id": "addr_8658df6422",
+        "label": "المنزل",
+        "city": "القاهرة",
+        "area": "المعادي",
+        "street": "شارع ٩",
+        "building": "١٤",
+        "apartment": "٣",
+        "isDefault": true
+      },
+      "items": [
+        {
+          "id": "oi_32ec3f602e",
+          "menuItemId": "item_mixed_grill",
+          "name": "صينية مشويات مشكلة على الفحم",
+          "imageUrl": "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+          "basePrice": 360,
+          "quantity": 1,
+          "selectedOptions": [
+            {
+              "groupId": "grp_size_grill",
+              "groupName": "اختر الحجم",
+              "optionId": "opt_single",
+              "optionName": "وجبة فردية (٣٥٠ جم)",
+              "priceDelta": 0
+            },
+            {
+              "groupId": "grp_addons_grill",
+              "groupName": "إضافات اختيارية",
+              "optionId": "opt_rice",
+              "optionName": "أرز بسمتي بالخلطة",
+              "priceDelta": 45
+            }
+          ],
+          "unitPrice": 405,
+          "lineTotal": 405
+        }
+      ],
+      "paymentMethod": "cash_on_delivery",
+      "paymentStatus": "pending_cod",
+      "couponCode": "MASR15",
+      "subtotal": 405,
+      "discountAmount": 60.75,
+      "deliveryFee": 35,
+      "serviceFee": 10,
+      "total": 389.25,
+      "commissionRate": 12,
+      "commissionAmount": 41.31,
+      "restaurantNetAmount": 337.94,
+      "loyaltyPointsEarned": 38,
+      "status": "awaiting_confirmation",
+      "estimatedPrepMinutes": 35,
+      "timeline": [
+        {
+          "status": "received",
+          "label": "تم استلام الطلب",
+          "at": "2026-12-22T22:46:03.542Z",
+          "actorRole": "customer",
+          "actorName": "عميل اختبار متكامل"
+        },
+        {
+          "status": "awaiting_confirmation",
+          "label": "في انتظار تأكيد المطعم",
+          "at": "2026-12-22T22:46:03.542Z",
+          "actorRole": "system",
+          "actorName": "المنظومة"
+        }
+      ],
+      "createdAt": "2026-12-22T22:46:03.542Z",
+      "updatedAt": "2026-12-22T22:46:03.542Z"
+    },
+    {
+      "id": "ord_seed_1001",
+      "orderNumber": "MM-1001",
+      "customerId": "cust_demo",
+      "customerName": "كريم عبد الرحمن",
+      "customerPhone": "01023456789",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "branchId": "br_ng_maadi",
+      "branchName": "فرع المعادي — شارع ٩",
+      "fulfillmentType": "restaurant_delivery",
+      "address": {
+        "id": "addr_seed_1",
+        "label": "المنزل",
+        "city": "القاهرة",
+        "area": "المعادي",
+        "street": "شارع ١٠٥",
+        "building": "عمارة ١٨",
+        "apartment": "شقة ٥",
+        "isDefault": true
+      },
+      "items": [
+        {
+          "id": "oi_1",
+          "menuItemId": "item_mixed_grill",
+          "name": "صينية مشويات مشكلة على الفحم",
+          "imageUrl": "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+          "basePrice": 360,
+          "quantity": 1,
+          "selectedOptions": [
+            {
+              "groupId": "grp_addons_grill",
+              "groupName": "إضافات اختيارية",
+              "optionId": "opt_rice",
+              "optionName": "أرز بسمتي بالخلطة",
+              "priceDelta": 45
+            }
+          ],
+          "unitPrice": 405,
+          "lineTotal": 405
+        }
+      ],
+      "paymentMethod": "cash_on_delivery",
+      "paymentStatus": "pending_cod",
+      "subtotal": 405,
+      "discountAmount": 0,
+      "deliveryFee": 35,
+      "serviceFee": 10,
+      "total": 450,
+      "commissionRate": 12,
+      "commissionAmount": 48.6,
+      "restaurantNetAmount": 391.4,
+      "loyaltyPointsEarned": 45,
+      "status": "preparing",
+      "estimatedPrepMinutes": 35,
+      "timeline": [
+        {
+          "status": "received",
+          "label": "تم استلام الطلب",
+          "at": "2026-12-22T22:16:01.019Z",
+          "actorRole": "customer",
+          "actorName": "كريم عبد الرحمن"
+        },
+        {
+          "status": "awaiting_confirmation",
+          "label": "في انتظار تأكيد المطعم",
+          "at": "2026-12-22T22:16:37.019Z",
+          "actorRole": "system",
+          "actorName": "المنظومة"
+        },
+        {
+          "status": "accepted",
+          "label": "تم قبول الطلب",
+          "at": "2026-12-22T22:20:49.019Z",
+          "actorRole": "restaurant_owner",
+          "actorName": "إدارة حرافيش النيل"
+        },
+        {
+          "status": "preparing",
+          "label": "جارٍ تجهيز الطلب",
+          "at": "2026-12-22T22:25:01.019Z",
+          "actorRole": "restaurant_owner",
+          "actorName": "إدارة حرافيش النيل"
+        }
+      ],
+      "createdAt": "2026-12-22T22:16:01.019Z",
+      "updatedAt": "2026-12-22T22:25:01.019Z"
+    },
+    {
+      "id": "ord_seed_1002",
+      "orderNumber": "MM-1002",
+      "customerId": "cust_demo_2",
+      "customerName": "سلمى حسام",
+      "customerPhone": "01155443322",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "branchId": "br_ng_maadi",
+      "branchName": "فرع المعادي — شارع ٩",
+      "fulfillmentType": "pickup",
+      "items": [
+        {
+          "id": "oi_2",
+          "menuItemId": "item_kofta_feast",
+          "name": "كفتة حاتي بلدي مع شيش طاووق",
+          "imageUrl": "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+          "basePrice": 245,
+          "quantity": 2,
+          "selectedOptions": [],
+          "unitPrice": 245,
+          "lineTotal": 490
+        }
+      ],
+      "paymentMethod": "pay_at_pickup",
+      "paymentStatus": "paid",
+      "couponCode": "MASR15",
+      "subtotal": 490,
+      "discountAmount": 73.5,
+      "deliveryFee": 0,
+      "serviceFee": 10,
+      "total": 426.5,
+      "commissionRate": 12,
+      "commissionAmount": 50,
+      "restaurantNetAmount": 366.5,
+      "loyaltyPointsEarned": 42,
+      "status": "completed",
+      "estimatedPrepMinutes": 25,
+      "timeline": [
+        {
+          "status": "received",
+          "label": "تم استلام الطلب",
+          "at": "2026-12-22T16:46:01.019Z",
+          "actorRole": "customer",
+          "actorName": "سلمى حسام"
+        },
+        {
+          "status": "accepted",
+          "label": "تم قبول الطلب",
+          "at": "2026-12-22T16:52:01.019Z",
+          "actorRole": "restaurant_owner",
+          "actorName": "إدارة حرافيش النيل"
+        },
+        {
+          "status": "ready",
+          "label": "الطلب جاهز",
+          "at": "2026-12-22T17:16:01.019Z",
+          "actorRole": "restaurant_owner",
+          "actorName": "إدارة حرافيش النيل"
+        },
+        {
+          "status": "completed",
+          "label": "تم إكمال الطلب",
+          "at": "2026-12-22T17:34:01.019Z",
+          "actorRole": "restaurant_owner",
+          "actorName": "إدارة حرافيش النيل"
+        }
+      ],
+      "createdAt": "2026-12-22T16:46:01.019Z",
+      "updatedAt": "2026-12-22T17:34:01.019Z"
+    },
+    {
+      "id": "ord_seed_1003",
+      "orderNumber": "MM-1003",
+      "customerId": "cust_demo_3",
+      "customerName": "أحمد طارق",
+      "customerPhone": "01288776655",
+      "restaurantId": "rest_koshary_zamalek",
+      "restaurantName": "أصول الكشري — الزمالك",
+      "branchId": "br_kz_zamalek",
+      "branchName": "فرع الزمالك الرئيسي",
+      "fulfillmentType": "restaurant_delivery",
+      "address": {
+        "id": "addr_seed_3",
+        "label": "العمل",
+        "city": "القاهرة",
+        "area": "الزمالك",
+        "street": "شارع البرازيل",
+        "building": "١١",
+        "isDefault": true
+      },
+      "items": [
+        {
+          "id": "oi_3",
+          "menuItemId": "item_koshary_royal",
+          "name": "كشري أصول الملكي",
+          "imageUrl": "/src/assets/images/dish_koshary_signature_1797979190978.jpg",
+          "basePrice": 65,
+          "quantity": 3,
+          "selectedOptions": [
+            {
+              "groupId": "grp_kosh_size",
+              "groupName": "حجم الطبق",
+              "optionId": "opt_l",
+              "optionName": "كبير",
+              "priceDelta": 20
+            }
+          ],
+          "unitPrice": 85,
+          "lineTotal": 255
+        }
+      ],
+      "paymentMethod": "cash_on_delivery",
+      "paymentStatus": "paid",
+      "subtotal": 255,
+      "discountAmount": 0,
+      "deliveryFee": 20,
+      "serviceFee": 10,
+      "total": 285,
+      "commissionRate": 10,
+      "commissionAmount": 25.5,
+      "restaurantNetAmount": 249.5,
+      "loyaltyPointsEarned": 28,
+      "status": "completed",
+      "estimatedPrepMinutes": 20,
+      "timeline": [
+        {
+          "status": "received",
+          "label": "تم استلام الطلب",
+          "at": "2026-12-21T18:46:01.019Z",
+          "actorRole": "customer",
+          "actorName": "أحمد طارق"
+        },
+        {
+          "status": "completed",
+          "label": "تم إكمال الطلب",
+          "at": "2026-12-21T19:46:01.019Z",
+          "actorRole": "restaurant_owner",
+          "actorName": "أصول الكشري"
+        }
+      ],
+      "createdAt": "2026-12-21T18:46:01.019Z",
+      "updatedAt": "2026-12-21T19:46:01.019Z"
+    },
+    {
+      "id": "ord_seed_1004",
+      "orderNumber": "MM-1004",
+      "customerId": "cust_demo_4",
+      "customerName": "نورهان علاء",
+      "customerPhone": "01066778899",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "branchId": "br_ng_maadi",
+      "branchName": "فرع المعادي — شارع ٩",
+      "fulfillmentType": "restaurant_delivery",
+      "address": {
+        "id": "addr_seed_4",
+        "label": "المنزل",
+        "city": "القاهرة",
+        "area": "دجلة",
+        "street": "شارع ٢٣٣",
+        "building": "٤٢",
+        "isDefault": true
+      },
+      "items": [
+        {
+          "id": "oi_4",
+          "menuItemId": "item_mixed_grill",
+          "name": "صينية مشويات مشكلة على الفحم",
+          "imageUrl": "/src/assets/images/dish_mixed_grill_1797979192110.jpg",
+          "basePrice": 360,
+          "quantity": 1,
+          "selectedOptions": [],
+          "unitPrice": 360,
+          "lineTotal": 360
+        }
+      ],
+      "paymentMethod": "cash_on_delivery",
+      "paymentStatus": "pending_cod",
+      "subtotal": 360,
+      "discountAmount": 0,
+      "deliveryFee": 35,
+      "serviceFee": 10,
+      "total": 405,
+      "commissionRate": 12,
+      "commissionAmount": 43.2,
+      "restaurantNetAmount": 351.8,
+      "loyaltyPointsEarned": 40,
+      "status": "awaiting_confirmation",
+      "estimatedPrepMinutes": 35,
+      "timeline": [
+        {
+          "status": "received",
+          "label": "تم استلام الطلب",
+          "at": "2026-12-22T22:41:13.019Z",
+          "actorRole": "customer",
+          "actorName": "نورهان علاء"
+        },
+        {
+          "status": "awaiting_confirmation",
+          "label": "في انتظار تأكيد المطعم",
+          "at": "2026-12-22T22:41:49.019Z",
+          "actorRole": "system",
+          "actorName": "المنظومة"
+        }
+      ],
+      "createdAt": "2026-12-22T22:41:13.019Z",
+      "updatedAt": "2026-12-22T22:41:49.019Z"
+    }
+  ],
+  "coupons": [
+    {
+      "id": "cpn_masr15",
+      "code": "MASR15",
+      "title": "خصم ١٥٪ على طلبك القادم",
+      "description": "يسري على الطلبات بقيمة ١٥٠ ج.م فأكثر بحد أقصى ٨٠ ج.م",
+      "discountType": "percentage",
+      "discountValue": 15,
+      "minOrder": 150,
+      "maxDiscount": 80,
+      "usageLimit": 500,
+      "usedCount": 114,
+      "isActive": true,
+      "expiresAt": "2027-06-30"
+    },
+    {
+      "id": "cpn_first50",
+      "code": "FIRST50",
+      "title": "خصم ٥٠ ج.م للطلبات الأولى",
+      "description": "هدية ترحيبية على أول طلب بقيمة ٢٠٠ ج.م فأكثر",
+      "discountType": "fixed",
+      "discountValue": 50,
+      "minOrder": 200,
+      "maxDiscount": 50,
+      "usageLimit": 1000,
+      "usedCount": 289,
+      "isActive": true,
+      "expiresAt": "2027-12-31"
+    }
+  ],
+  "banners": [
+    {
+      "id": "bnr_1",
+      "title": "أشهى أكلات مصر توصلك لحد باب بيتك",
+      "subtitle": "مشويات الفحم والكشري البلدي والمأكولات البحرية من أفضل مطاعم مصر مباشرة.",
+      "ctaText": "اطلب الآن",
+      "imageUrl": "/src/assets/images/hero_cairo_feast_1797979191580.jpg",
+      "targetRestaurantId": "rest_nil_grill",
+      "isActive": true,
+      "order": 1
+    },
+    {
+      "id": "bnr_2",
+      "title": "خصم ١٥٪ بكود MASR15",
+      "subtitle": "توصيل مباشر من المطعم أو استلام من الفرع بدون وسطاء.",
+      "ctaText": "استكشف العروض",
+      "imageUrl": "/src/assets/images/dish_seafood_alexandria_1797979193155.jpg",
+      "targetRestaurantId": "rest_bahary_alex",
+      "isActive": true,
+      "order": 2
+    }
+  ],
+  "reviews": [
+    {
+      "id": "rev_1",
+      "restaurantId": "rest_nil_grill",
+      "customerId": "cust_demo",
+      "customerName": "كريم عبد الرحمن",
+      "rating": 5,
+      "comment": "الكفتة والريش وصلت ساخنة جدًا والتغليف احترافي للغاية.",
+      "createdAt": "2026-12-22T04:46:01.019Z"
+    },
+    {
+      "id": "rev_2",
+      "restaurantId": "rest_koshary_zamalek",
+      "customerId": "cust_demo_3",
+      "customerName": "أحمد طارق",
+      "rating": 5,
+      "comment": "أفضل كشري في الزمالك، الصلصة والدقة مظبوطة جدًا.",
+      "createdAt": "2026-12-21T20:46:01.019Z"
+    }
+  ],
+  "complaints": [
+    {
+      "id": "cmp_1",
+      "orderId": "ord_seed_1001",
+      "orderNumber": "MM-1001",
+      "customerId": "cust_demo",
+      "customerName": "كريم عبد الرحمن",
+      "restaurantId": "rest_nil_grill",
+      "subject": "طلب إضافة صلصة طحينة جانبية",
+      "message": "تواصلت لإضافة علبة طحينة إضافية للطلب رقم MM-1001.",
+      "status": "قيد المعالجة",
+      "createdAt": "2026-12-22T22:28:01.019Z",
+      "updatedAt": "2026-12-22T22:34:01.019Z"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "led_1",
+      "type": "order_commission",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "orderId": "ord_seed_1002",
+      "orderNumber": "MM-1002",
+      "grossAmount": 426.5,
+      "commissionAmount": 50,
+      "netAmount": 366.5,
+      "direction": "credit",
+      "note": "عمولة المنصة عن الطلب المكتمل MM-1002",
+      "recordedBy": "النظام المالي",
+      "createdAt": "2026-12-22T17:34:01.019Z"
+    },
+    {
+      "id": "led_2",
+      "type": "order_commission",
+      "restaurantId": "rest_koshary_zamalek",
+      "restaurantName": "أصول الكشري — الزمالك",
+      "orderId": "ord_seed_1003",
+      "orderNumber": "MM-1003",
+      "grossAmount": 285,
+      "commissionAmount": 25.5,
+      "netAmount": 249.5,
+      "direction": "credit",
+      "note": "عمولة المنصة عن الطلب المكتمل MM-1003",
+      "recordedBy": "النظام المالي",
+      "createdAt": "2026-12-21T19:46:01.019Z"
+    },
+    {
+      "id": "led_3",
+      "type": "settlement_payout",
+      "restaurantId": "rest_nil_grill",
+      "restaurantName": "حرافيش النيل للمشويات",
+      "grossAmount": 1800,
+      "commissionAmount": 0,
+      "netAmount": 1800,
+      "direction": "debit",
+      "note": "تسوية أسبوعية محوّلة لحساب المطعم البنكي",
+      "recordedBy": "الإدارة المالية",
+      "createdAt": "2026-12-20T22:46:01.019Z"
+    }
+  ],
+  "notifications": [
+    {
+      "audience": "customer",
+      "targetUserId": "usr_74e2c124d9",
+      "title": "تم استلام طلبك MM-1006",
+      "body": "طلبك في انتظار تأكيد مطعم حرافيش النيل للمشويات.",
+      "type": "order",
+      "orderId": "ord_132cd477de",
+      "id": "ntf_86cfa6762f",
+      "read": false,
+      "createdAt": "2026-12-22T23:06:14.356Z"
+    },
+    {
+      "audience": "restaurant",
+      "restaurantId": "rest_nil_grill",
+      "title": "طلب جديد رقم MM-1006",
+      "body": "طلب من أحمد محمد عبد الله (01122334455) بقيمة 389.25 ج.م — توصيل المطعم.",
+      "type": "order",
+      "orderId": "ord_132cd477de",
+      "id": "ntf_044ac81325",
+      "read": false,
+      "createdAt": "2026-12-22T23:06:14.356Z"
+    },
+    {
+      "audience": "customer",
+      "targetUserId": "usr_ee1401062c",
+      "title": "تم استلام طلبك MM-1005",
+      "body": "طلبك في انتظار تأكيد مطعم حرافيش النيل للمشويات.",
+      "type": "order",
+      "orderId": "ord_692ea873c4",
+      "id": "ntf_a91bf57db4",
+      "read": false,
+      "createdAt": "2026-12-22T22:46:03.543Z"
+    },
+    {
+      "audience": "restaurant",
+      "restaurantId": "rest_nil_grill",
+      "title": "طلب جديد رقم MM-1005",
+      "body": "طلب من عميل اختبار متكامل بقيمة 389.25 ج.م — توصيل المطعم.",
+      "type": "order",
+      "orderId": "ord_692ea873c4",
+      "id": "ntf_d1de033c51",
+      "read": false,
+      "createdAt": "2026-12-22T22:46:03.543Z"
+    },
+    {
+      "id": "ntf_1",
+      "audience": "restaurant",
+      "restaurantId": "rest_nil_grill",
+      "title": "طلب جديد في انتظار التأكيد",
+      "body": "تم استلام الطلب MM-1004 من نورهان علاء بقيمة ٤٠٥ ج.م",
+      "type": "order",
+      "orderId": "ord_seed_1004",
+      "read": false,
+      "createdAt": "2026-12-22T22:41:13.019Z"
+    },
+    {
+      "id": "ntf_2",
+      "audience": "admin",
+      "title": "طلب انضمام مطعم جديد",
+      "body": "مطعم طواجن المحروسة في انتظار مراجعة المستندات والاعتماد.",
+      "type": "system",
+      "read": false,
+      "createdAt": "2026-12-22T04:46:01.019Z"
+    }
+  ],
+  "paymentConfig": {
+    "mode": "coming_soon",
+    "electronicEnabled": false,
+    "displayLabel": "الدفع الإلكتروني — قريبًا",
+    "unavailableMessage": "الدفع الإلكتروني سيكون متاحًا قريبًا.",
+    "providers": [
+      {
+        "key": "paymob",
+        "name": "Paymob مصر",
+        "enabled": false,
+        "configured": false,
+        "connectionStatus": "غير مُهيأ",
+        "environment": "sandbox"
+      },
+      {
+        "key": "fawry",
+        "name": "فوري Fawry",
+        "enabled": false,
+        "configured": false,
+        "connectionStatus": "غير مُهيأ",
+        "environment": "sandbox"
+      },
+      {
+        "key": "visa_mastercard",
+        "name": "بطاقات فيزا وماستركارد",
+        "enabled": false,
+        "configured": false,
+        "connectionStatus": "غير مُهيأ",
+        "environment": "sandbox"
+      },
+      {
+        "key": "egyptian_wallets",
+        "name": "المحافظ الإلكترونية المصرية",
+        "enabled": false,
+        "configured": false,
+        "connectionStatus": "غير مُهيأ",
+        "environment": "sandbox"
+      }
+    ],
+    "failedTransactionsCount": 0,
+    "refundsCount": 0,
+    "lastUpdatedAt": "2026-12-22T22:46:01.019Z",
+    "updatedBy": "تهيئة النظام"
+  },
+  "auditLogs": [
+    {
+      "id": "aud_c885031194",
+      "actorId": "usr_74e2c124d9",
+      "actorName": "عميل اختبار متكامل",
+      "actorRole": "customer",
+      "action": "order_created",
+      "entityType": "order",
+      "entityId": "ord_132cd477de",
+      "details": "إنشاء الطلب MM-1006 بقيمة 389.25 ج.م.",
+      "createdAt": "2026-12-22T23:06:14.356Z"
+    },
+    {
+      "id": "aud_75c8f2f9b8",
+      "actorId": "usr_ee1401062c",
+      "actorName": "عميل اختبار متكامل",
+      "actorRole": "customer",
+      "action": "order_created",
+      "entityType": "order",
+      "entityId": "ord_692ea873c4",
+      "details": "إنشاء الطلب MM-1005 بقيمة 389.25 ج.م.",
+      "createdAt": "2026-12-22T22:46:03.543Z"
+    },
+    {
+      "id": "aud_1",
+      "actorId": "system",
+      "actorName": "النظام الرئيسي",
+      "actorRole": "admin",
+      "action": "system_boot",
+      "entityType": "platform",
+      "entityId": "mat3am_masr",
+      "details": "تمت تهيئة قاعدة البيانات المركزية مع وضع الدفع الإلكتروني قريبًا وبدون نظام سائقين.",
+      "createdAt": "2026-12-22T22:46:01.019Z"
+    }
+  ],
+  "settings": {
+    "platformName": "مطاعم مصر",
+    "supportPhone": "19842",
+    "supportEmail": "support@mat3ammasr.com",
+    "defaultCommissionRate": 12,
+    "serviceFeeAmount": 10,
+    "serviceAreas": [
+      "أسوان",
+      "كوم أمبو",
+      "إدفو",
+      "الأقصر",
+      "إسنا",
+      "قنا",
+      "نجع حمادي",
+      "القاهرة",
+      "الإسكندرية"
+    ],
+    "restaurantCategories": [
+      "مشويات مصرية",
+      "كشري وأكلات شعبية",
+      "شاورما وسندوتشات",
+      "مأكولات بحرية",
+      "حلويات شرقية",
+      "طواجن وأكلات بيتي"
+    ],
+    "foodCategories": [
+      "أطباق المشويات",
+      "أطباق الكشري",
+      "السندوتشات واللفائف",
+      "المشويات البحرية",
+      "الكنافة الساخنة",
+      "المقبلات والسلطات",
+      "المشروبات"
+    ],
+    "loyaltyPointsPerTenEgp": 1
+  },
+  "uploads": []
+}

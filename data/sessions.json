@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "sessions": {
+    "9636b75ab30273891e98d97b64e13af42a13d2579df65bbb02a2e28ec481861b": {
+      "userId": "cust_demo",
+      "role": "customer",
+      "mode": "demo",
+      "createdAt": 1798546905278,
+      "expiresAt": 1799151705278
+    }
+  }
+}

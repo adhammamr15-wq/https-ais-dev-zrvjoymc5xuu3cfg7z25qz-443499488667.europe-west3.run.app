@@ -1,0 +1,6 @@
+{
+  "name": "مطاعم مصر",
+  "description": "منظومة مطاعم مصر التجارية لطلب الطعام وإدارة المطاعم والإدارة الرئيسية بثلاث منصات مستقلة وخادم مشترك.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

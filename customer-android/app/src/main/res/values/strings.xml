@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">مطاعم مصر</string>
+    <string name="electronic_payment_coming_soon">الدفع الإلكتروني سيكون متاحًا قريبًا.</string>
+    <string name="payment_cod">الدفع عند الاستلام</string>
+    <string name="payment_pickup">الدفع عند استلام الطلب من المطعم</string>
+    <string name="payment_electronic_label">الدفع الإلكتروني — قريبًا</string>
+</resources>
